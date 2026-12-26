@@ -18,9 +18,9 @@ struct MenuBarPopoverView: View {
 
         var title: String {
             switch self {
-            case .all: return "Semua"
-            case .updates: return "Perlu Update"
-            case .upToDate: return "Terbaru"
+            case .all: return "All"
+            case .updates: return "Updates"
+            case .upToDate: return "Up to Date"
             }
         }
     }
@@ -53,7 +53,7 @@ struct MenuBarPopoverView: View {
         }
         .frame(width: 400)
         .onChange(of: store.firstRunDetectedCount) { _, count in
-            if count > 0 { showToast("\(count) tool terdeteksi otomatis") }
+            if count > 0 { showToast("\(count) \(count == 1 ? "tool" : "tools") auto-detected") }
         }
         .overlay(alignment: .bottom) {
             if let toast {
@@ -88,22 +88,22 @@ struct MenuBarPopoverView: View {
 
             Spacer()
 
-            HoverIconButton(systemName: "arrow.clockwise", help: "Cek ulang semua", isBusy: store.isCheckingAll) {
+            HoverIconButton(systemName: "arrow.clockwise", help: "Check all", isBusy: store.isCheckingAll) {
                 Task { await store.checkAll(notifyIfFound: false) }
             }
-            HoverIconButton(systemName: "wand.and.stars", help: "Deteksi otomatis tool yang terpasang") {
+            HoverIconButton(systemName: "wand.and.stars", help: "Auto-detect installed tools") {
                 openAutoDetect()
             }
-            HoverIconButton(systemName: "plus", help: "Tambah tool") {
+            HoverIconButton(systemName: "plus", help: "Add tool") {
                 onOpenWindow(.add)
             }
         }
     }
 
     private func lastCheckedText(now: Date) -> String {
-        if store.isCheckingAll { return "Memeriksa pembaruan…" }
-        guard let last = store.lastGlobalCheck else { return "Belum dicek" }
-        return "Dicek \(RelativeTime.string(last, now: now))"
+        if store.isCheckingAll { return "Checking for updates…" }
+        guard let last = store.lastGlobalCheck else { return "Not checked yet" }
+        return "Checked \(RelativeTime.string(last, now: now))"
     }
 
     // MARK: - Banner
@@ -127,7 +127,7 @@ struct MenuBarPopoverView: View {
             .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(firstLoad ? "Memeriksa versi…" : (count > 0 ? "\(count) pembaruan tersedia" : "Semua sudah terbaru"))
+                Text(firstLoad ? "Checking versions…" : (count > 0 ? "\(count) \(count == 1 ? "update" : "updates") available" : "All up to date"))
                     .font(.system(size: 13, weight: .semibold))
                 Text(bannerSubtitle(count: count, firstLoad: firstLoad))
                     .font(.system(size: 11))
@@ -144,10 +144,10 @@ struct MenuBarPopoverView: View {
                     if store.isUpdatingAll {
                         HStack(spacing: 5) {
                             ProgressView().controlSize(.mini)
-                            Text("Memperbarui…")
+                            Text("Updating…")
                         }
                     } else {
-                        Label("Update Semua", systemImage: "arrow.down.to.line")
+                        Label("Update All", systemImage: "arrow.down.to.line")
                     }
                 }
                 .buttonStyle(PillButtonStyle(fill: Theme.update))
@@ -167,10 +167,10 @@ struct MenuBarPopoverView: View {
     }
 
     private func bannerSubtitle(count: Int, firstLoad: Bool) -> String {
-        if firstLoad { return "Mengambil versi terbaru dari internet" }
-        if store.isUpdatingAll { return "Menjalankan update satu per satu" }
-        if count > 0 { return "Perbarui satu per satu atau sekaligus" }
-        return "\(store.upToDateCount) tool terpantau up to date"
+        if firstLoad { return "Fetching latest versions online" }
+        if store.isUpdatingAll { return "Running updates one by one" }
+        if count > 0 { return "Update individually or all at once" }
+        return "\(store.upToDateCount) \(store.upToDateCount == 1 ? "tool" : "tools") up to date"
     }
 
     // MARK: - Controls
@@ -182,7 +182,7 @@ struct MenuBarPopoverView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    TextField("Cari tool…", text: $searchText)
+                    TextField("Search tools…", text: $searchText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12.5))
                         .focused($searchFocused)
@@ -211,7 +211,7 @@ struct MenuBarPopoverView: View {
                     }
                 }
                 Spacer()
-                HoverIconButton(systemName: "magnifyingglass", help: "Cari tool") {
+                HoverIconButton(systemName: "magnifyingglass", help: "Search tools") {
                     isSearching = true
                     DispatchQueue.main.async { searchFocused = true }
                 }
@@ -253,14 +253,14 @@ struct MenuBarPopoverView: View {
                             onUpdate: { Task { await store.runUpdate(for: tool) } },
                             onCopyCommand: { cmd in
                                 store.copyToClipboard(cmd)
-                                showToast("Perintah disalin")
+                                showToast("Command copied")
                             },
                             onEdit: { onOpenWindow(.edit(tool)) },
                             onHide: {
                                 var hidden = tool
                                 hidden.isEnabled = false
                                 store.updateTool(hidden)
-                                showToast("\(tool.name) disembunyikan")
+                                showToast("\(tool.name) hidden")
                             }
                         )
                     }
@@ -279,33 +279,33 @@ struct MenuBarPopoverView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 26))
                     .foregroundStyle(.tertiary)
-                Text("Tidak ada hasil untuk “\(searchText)”")
+                Text("No results for “\(searchText)”")
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
             } else if filter == .updates {
                 Image(systemName: "checkmark.seal.fill")
                     .font(.system(size: 28))
                     .foregroundStyle(Theme.ok)
-                Text("Tidak ada pembaruan")
+                Text("No updates available")
                     .font(.system(size: 13, weight: .semibold))
-                Text("Semua tool sudah memakai versi terbaru.")
+                Text("All tracked tools are up to date.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
             } else {
                 Image(systemName: "tray")
                     .font(.system(size: 26))
                     .foregroundStyle(.tertiary)
-                Text("Belum ada tool di daftar ini")
+                Text("No tools in this list yet")
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                 HStack(spacing: 8) {
                     Button {
                         openAutoDetect()
                     } label: {
-                        Label("Deteksi Otomatis", systemImage: "wand.and.stars")
+                        Label("Auto-Detect", systemImage: "wand.and.stars")
                     }
                     .buttonStyle(PillButtonStyle(fill: Theme.info, foreground: .white))
-                    Button("Tambah Manual") { onOpenWindow(.add) }
+                    Button("Add Manually") { onOpenWindow(.add) }
                         .buttonStyle(PillButtonStyle(fill: Color.primary.opacity(0.1), foreground: .primary))
                 }
             }
@@ -319,7 +319,7 @@ struct MenuBarPopoverView: View {
             Button {
                 onOpenWindow(nil)
             } label: {
-                Label("Buka Dashboard", systemImage: "macwindow")
+                Label("Open Dashboard", systemImage: "macwindow")
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .medium))
@@ -327,7 +327,7 @@ struct MenuBarPopoverView: View {
 
             Spacer()
 
-            Button("Keluar") {
+            Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }
             .buttonStyle(.plain)

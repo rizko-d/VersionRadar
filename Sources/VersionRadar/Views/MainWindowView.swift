@@ -15,10 +15,10 @@ struct MainWindowView: View {
     @State private var copiedFeedback = false
 
     enum WindowFilter: String, CaseIterable, Identifiable {
-        case all = "Semua"
-        case updates = "Perlu Update"
-        case upToDate = "Terbaru"
-        case missing = "Tidak Terpasang"
+        case all = "All"
+        case updates = "Updates"
+        case upToDate = "Up to Date"
+        case missing = "Not Installed"
 
         var id: String { rawValue }
     }
@@ -36,9 +36,9 @@ struct MainWindowView: View {
                 Button {
                     showAutoDetect = true
                 } label: {
-                    Label("Deteksi Otomatis", systemImage: "wand.and.stars")
+                    Label("Auto-Detect", systemImage: "wand.and.stars")
                 }
-                .help("Pindai tool yang terpasang di Mac ini")
+                .help("Scan tools installed on this Mac")
 
                 Button {
                     Task { await store.checkAll(notifyIfFound: false) }
@@ -46,7 +46,7 @@ struct MainWindowView: View {
                     if store.isCheckingAll {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label("Cek Semua", systemImage: "arrow.clockwise")
+                        Label("Check All", systemImage: "arrow.clockwise")
                     }
                 }
                 .disabled(store.isCheckingAll)
@@ -54,13 +54,13 @@ struct MainWindowView: View {
                 Button {
                     editorMode = .add
                 } label: {
-                    Label("Tambah Tool", systemImage: "plus")
+                    Label("Add Tool", systemImage: "plus")
                 }
 
                 Button {
                     showSettingsSheet = true
                 } label: {
-                    Label("Pengaturan", systemImage: "gearshape")
+                    Label("Settings", systemImage: "gearshape")
                 }
             }
         }
@@ -119,7 +119,7 @@ struct MainWindowView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
-                    TextField("Cari nama atau kategori...", text: $searchText)
+                    TextField("Search by name or category...", text: $searchText)
                         .textFieldStyle(.plain)
                 }
                 .padding(7)
@@ -150,7 +150,7 @@ struct MainWindowView: View {
                                 .font(.body.weight(.medium))
                                 .opacity(tool.isEnabled ? 1 : 0.5)
                             if !tool.isEnabled {
-                                Text("Nonaktif")
+                                Text("Disabled")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
@@ -206,9 +206,9 @@ struct MainWindowView: View {
             }
         } else {
             ContentUnavailableView(
-                "Pilih Tool",
+                "Select a Tool",
                 systemImage: "arrow.triangle.2.circlepath.circle",
-                description: Text("Pilih salah satu tool di sebelah kiri untuk melihat detail versi, perintah update, dan log.")
+                description: Text("Select a tool on the left to view version details, update commands, and logs.")
             )
         }
     }
@@ -246,7 +246,7 @@ struct MainWindowView: View {
                 Button {
                     Task { await store.checkTool(tool) }
                 } label: {
-                    Label("Cek", systemImage: "arrow.clockwise")
+                    Label("Check", systemImage: "arrow.clockwise")
                 }
                 .disabled(state.status == .checking)
 
@@ -270,14 +270,14 @@ struct MainWindowView: View {
     private func versionCards(tool: ToolItem, state: ToolRuntimeState) -> some View {
         HStack(spacing: 12) {
             versionCard(
-                title: "Versi Terpasang",
-                value: state.installedVersion ?? (state.status == .checking ? "Memeriksa..." : "Tidak ditemukan"),
+                title: "Installed Version",
+                value: state.installedVersion ?? (state.status == .checking ? "Checking..." : "Not found"),
                 accent: state.installedVersion == nil ? .secondary : .primary
             )
 
             versionCard(
-                title: "Versi Terbaru",
-                value: state.latestVersion ?? (state.status == .checking ? "Memeriksa..." : "-"),
+                title: "Latest Version",
+                value: state.latestVersion ?? (state.status == .checking ? "Checking..." : "-"),
                 accent: state.status == .updateAvailable ? Theme.update : Theme.ok
             )
 
@@ -308,25 +308,25 @@ struct MainWindowView: View {
 
     private func environmentDetails(tool: ToolItem, state: ToolRuntimeState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Informasi Lokal")
+            Text("Local Environment")
                 .font(.headline)
 
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                 GridRow {
-                    Text("Perintah Lokal").foregroundStyle(.secondary)
+                    Text("Local Command").foregroundStyle(.secondary)
                     Text(tool.localCommand).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 }
                 GridRow {
-                    Text("Lokasi Binary").foregroundStyle(.secondary)
-                    Text(state.binaryPath ?? "Tidak ditemukan di PATH").font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    Text("Binary Path").foregroundStyle(.secondary)
+                    Text(state.binaryPath ?? "Not found in PATH").font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 }
                 GridRow {
-                    Text("Sumber Instalasi").foregroundStyle(.secondary)
+                    Text("Install Source").foregroundStyle(.secondary)
                     Text(state.installSourceHint ?? "-").font(.body)
                 }
                 if let checked = state.lastCheckedAt {
                     GridRow {
-                        Text("Terakhir Dicek").foregroundStyle(.secondary)
+                        Text("Last Checked").foregroundStyle(.secondary)
                         Text(checked.formatted(date: .abbreviated, time: .shortened))
                     }
                 }
@@ -346,11 +346,11 @@ struct MainWindowView: View {
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Perintah Update")
+                Text("Update Command")
                     .font(.headline)
                 Spacer()
                 if state.suggestedUpdateCommand != editableCommandDraft && !state.suggestedUpdateCommand.isEmpty {
-                    Button("Reset Saran") {
+                    Button("Reset Suggested") {
                         editableCommandDraft = state.suggestedUpdateCommand
                     }
                     .buttonStyle(.plain)
@@ -360,7 +360,7 @@ struct MainWindowView: View {
             }
 
             HStack(spacing: 8) {
-                TextField("Masukkan perintah update...", text: $editableCommandDraft)
+                TextField("Enter update command...", text: $editableCommandDraft)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
 
@@ -371,7 +371,7 @@ struct MainWindowView: View {
                         copiedFeedback = false
                     }
                 } label: {
-                    Label(copiedFeedback ? "Tersalin" : "Salin", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                    Label(copiedFeedback ? "Copied" : "Copy", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
                 }
                 .disabled(effectiveCmd.isEmpty)
 
@@ -383,7 +383,7 @@ struct MainWindowView: View {
                     if state.isUpdating {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label("Update Sekarang", systemImage: "arrow.down.circle.fill")
+                        Label("Update Now", systemImage: "arrow.down.circle.fill")
                     }
                 }
                 .buttonStyle(.borderedProminent)
@@ -391,7 +391,7 @@ struct MainWindowView: View {
                 .disabled(effectiveCmd.isEmpty || state.isUpdating)
             }
 
-            Text("Tips: Perintah dijalankan melalui zsh dengan PATH lengkap (/opt/homebrew, ~/.local/bin, nvm, pyenv, dll).")
+            Text("Tip: Commands run via zsh with your login PATH (/opt/homebrew, ~/.local/bin, nvm, pyenv, etc.).")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -403,11 +403,11 @@ struct MainWindowView: View {
     private func updateLogCard(state: ToolRuntimeState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Log Eksekusi Update")
+                Text("Update Output Log")
                     .font(.headline)
                 Spacer()
                 if let ok = state.lastUpdateSucceeded {
-                    Label(ok ? "Berhasil" : "Gagal", systemImage: ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                    Label(ok ? "Succeeded" : "Failed", systemImage: ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(ok ? Theme.ok : Theme.danger)
                 }
@@ -432,10 +432,10 @@ struct MainWindowView: View {
     private var settingsSheet: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Pengaturan VersionRadar")
+                Text("VersionRadar Settings")
                     .font(.headline)
                 Spacer()
-                Button("Selesai") { showSettingsSheet = false }
+                Button("Done") { showSettingsSheet = false }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(16)
@@ -443,22 +443,22 @@ struct MainWindowView: View {
             Divider()
 
             Form {
-                Section("Pengecekan Otomatis") {
-                    Picker("Interval Cek Latar Belakang", selection: $store.checkIntervalMinutes) {
-                        Text("Manual saja").tag(0)
-                        Text("Setiap 1 jam").tag(60)
-                        Text("Setiap 6 jam").tag(360)
-                        Text("Setiap 24 jam").tag(1440)
+                Section("Automatic Checks") {
+                    Picker("Background Check Interval", selection: $store.checkIntervalMinutes) {
+                        Text("Manual only").tag(0)
+                        Text("Every 1 hour").tag(60)
+                        Text("Every 6 hours").tag(360)
+                        Text("Every 24 hours").tag(1440)
                     }
 
-                    Toggle("Notifikasi macOS saat ada update baru", isOn: $store.notificationsEnabled)
+                    Toggle("macOS notifications when updates are available", isOn: $store.notificationsEnabled)
                 }
 
-                Section("Data Tool") {
+                Section("Tool List") {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Reset ke Daftar Default")
-                            Text("Mengembalikan preset Node.js, npm, Python, pip, Homebrew, dan Git.")
+                            Text("Reset to Default List")
+                            Text("Restores the default presets: Node.js, npm, Python, pip, Homebrew, and Git.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -513,10 +513,10 @@ struct MainWindowView: View {
 
     private func sidebarSubtitle(for tool: ToolItem, state: ToolRuntimeState) -> String {
         switch state.status {
-        case .checking: return "Memeriksa..."
+        case .checking: return "Checking..."
         case .updateAvailable: return "\(state.installedVersion ?? "?") → \(state.latestVersion ?? "?")"
-        case .upToDate: return "\(state.installedVersion ?? "?") (Terbaru)"
-        case .notInstalled: return "Tidak terpasang"
+        case .upToDate: return "\(state.installedVersion ?? "?") (Up to date)"
+        case .notInstalled: return "Not installed"
         case .error(let msg): return "Error: \(msg)"
         case .idle: return tool.localCommand
         }
@@ -524,12 +524,12 @@ struct MainWindowView: View {
 
     private func statusLabel(_ status: ToolCheckStatus) -> String {
         switch status {
-        case .idle: return "Siap"
-        case .checking: return "Memeriksa..."
-        case .upToDate: return "Terbaru"
-        case .updateAvailable: return "Update Tersedia"
-        case .notInstalled: return "Tidak Terpasang"
-        case .error: return "Gagal Cek"
+        case .idle: return "Ready"
+        case .checking: return "Checking..."
+        case .upToDate: return "Up to Date"
+        case .updateAvailable: return "Update Available"
+        case .notInstalled: return "Not Installed"
+        case .error: return "Check Failed"
         }
     }
 

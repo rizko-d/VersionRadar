@@ -82,7 +82,7 @@ struct ToolEditorSheet: View {
 
             if case .add = mode {
                 Picker("", selection: $selectedTab) {
-                    Text("Katalog Preset").tag(0)
+                    Text("Preset Catalog").tag(0)
                     Text("Custom Tool").tag(1)
                 }
                 .pickerStyle(.segmented)
@@ -105,7 +105,7 @@ struct ToolEditorSheet: View {
 
     private var header: some View {
         HStack {
-            Text(isEditing ? "Edit Tool" : "Tambah Tool Baru")
+            Text(isEditing ? "Edit Tool" : "Add New Tool")
                 .font(.headline)
             Spacer()
             if case .edit(let tool) = mode, let onDelete {
@@ -113,7 +113,7 @@ struct ToolEditorSheet: View {
                     onDelete(tool)
                     dismiss()
                 } label: {
-                    Label("Hapus", systemImage: "trash")
+                    Label("Delete", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
                 .tint(.red)
@@ -158,11 +158,11 @@ struct ToolEditorSheet: View {
                         Spacer()
 
                         if alreadyAdded {
-                            Label("Sudah ada", systemImage: "checkmark.circle.fill")
+                            Label("Added", systemImage: "checkmark.circle.fill")
                                 .font(.caption)
                                 .foregroundStyle(.green)
                         } else {
-                            Button("Tambah") {
+                            Button("Add") {
                                 onSave(preset)
                                 dismiss()
                             }
@@ -181,17 +181,17 @@ struct ToolEditorSheet: View {
 
     private var customFormView: some View {
         Form {
-            Section("Identitas") {
-                TextField("Nama Tool (mis. Bun, TypeScript, FFmpeg)", text: $name)
+            Section("Identity") {
+                TextField("Tool Name (e.g. Bun, TypeScript, FFmpeg)", text: $name)
 
-                Picker("Kategori", selection: $category) {
+                Picker("Category", selection: $category) {
                     ForEach(categories, id: \.self) { cat in
                         Text(cat).tag(cat)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Ikon")
+                    Text("Icon")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 6), count: 8), spacing: 6) {
@@ -210,19 +210,19 @@ struct ToolEditorSheet: View {
                     }
                 }
 
-                Toggle("Aktifkan pengecekan tool ini", isOn: $isEnabled)
+                Toggle("Enable version checks for this tool", isOn: $isEnabled)
             }
 
-            Section("Deteksi Versi Terpasang (Lokal)") {
+            Section("Installed Version Detection (Local)") {
                 HStack {
-                    TextField("Perintah cek versi (mis. node -v, go version)", text: $localCommand)
+                    TextField("Version command (e.g. node -v, go version)", text: $localCommand)
                     Button(isTestingLocal ? "..." : "Test") {
                         Task { await testLocalCommand() }
                     }
                     .disabled(localCommand.trimmingCharacters(in: .whitespaces).isEmpty || isTestingLocal)
                 }
 
-                TextField("Regex Versi Opsional (kosongkan = deteksi otomatis)", text: $localVersionRegex)
+                TextField("Optional Version Regex (leave blank for auto-detection)", text: $localVersionRegex)
 
                 if !localTestOutput.isEmpty {
                     Text(localTestOutput)
@@ -232,8 +232,8 @@ struct ToolEditorSheet: View {
                 }
             }
 
-            Section("Sumber Versi Terbaru (Online)") {
-                Picker("Sumber", selection: $sourceKind) {
+            Section("Latest Version Source (Online)") {
+                Picker("Source", selection: $sourceKind) {
                     ForEach(VersionSourceKind.allCases) { kind in
                         Text(kind.displayName).tag(kind)
                     }
@@ -249,11 +249,11 @@ struct ToolEditorSheet: View {
                     }
                 } else {
                     HStack {
-                        Text("Tidak memerlukan parameter tambahan.")
+                        Text("No additional parameter required.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button(isTestingLatest ? "..." : "Test Sumber") {
+                        Button(isTestingLatest ? "..." : "Test Source") {
                             Task { await testLatestVersion() }
                         }
                         .disabled(isTestingLatest)
@@ -261,9 +261,9 @@ struct ToolEditorSheet: View {
                 }
 
                 if sourceKind.supportsSecondaryParam {
-                    TextField("JSON Key Path (mis. tag_name atau 0.latest)", text: $sourceSecondaryParam)
+                    TextField("JSON Key Path (e.g. tag_name or 0.latest)", text: $sourceSecondaryParam)
                 } else if sourceKind == .shellCommand {
-                    TextField("Regex Opsional (kosongkan = otomatis)", text: $sourceSecondaryParam)
+                    TextField("Optional Regex (leave blank for auto)", text: $sourceSecondaryParam)
                 }
 
                 if !latestTestOutput.isEmpty {
@@ -274,9 +274,9 @@ struct ToolEditorSheet: View {
                 }
             }
 
-            Section("Perintah Update & Referensi") {
-                TextField("Perintah update (mis. brew upgrade git, atau 'auto')", text: $updateCommand)
-                TextField("URL Release Notes (opsional)", text: $releaseNotesURL)
+            Section("Update Command & Reference") {
+                TextField("Update command (e.g. brew upgrade git, or 'auto')", text: $updateCommand)
+                TextField("Release Notes URL (optional)", text: $releaseNotesURL)
             }
         }
         .formStyle(.grouped)
@@ -284,7 +284,7 @@ struct ToolEditorSheet: View {
 
     private var footer: some View {
         HStack {
-            Button("Batal") {
+            Button("Cancel") {
                 dismiss()
             }
             .keyboardShortcut(.cancelAction)
@@ -292,7 +292,7 @@ struct ToolEditorSheet: View {
             Spacer()
 
             if selectedTab == 1 || isEditing {
-                Button(isEditing ? "Simpan Perubahan" : "Tambah Tool") {
+                Button(isEditing ? "Save Changes" : "Add Tool") {
                     saveCustomTool()
                 }
                 .buttonStyle(.borderedProminent)
@@ -349,9 +349,9 @@ struct ToolEditorSheet: View {
         let res = await ShellExecutor.shared.run(localCommand, timeout: 10)
         if res.exitCode == 0,
            let parsed = SemVer.extractVersion(from: res.combinedOutput, customPattern: localVersionRegex) {
-            localTestOutput = "Terdeteksi: \(parsed) (raw: \(res.combinedOutput))"
+            localTestOutput = "Detected: \(parsed) (raw: \(res.combinedOutput))"
         } else {
-            localTestOutput = "Gagal (\(res.exitCode)): \(res.combinedOutput)"
+            localTestOutput = "Failed (\(res.exitCode)): \(res.combinedOutput)"
         }
     }
 
@@ -362,7 +362,7 @@ struct ToolEditorSheet: View {
         let draft = buildToolItem()
         do {
             let latest = try await VersionFetcher.shared.fetchLatestVersion(for: draft)
-            latestTestOutput = "Versi terbaru: \(latest)"
+            latestTestOutput = "Latest version: \(latest)"
         } catch {
             latestTestOutput = "Error: \(error.localizedDescription)"
         }

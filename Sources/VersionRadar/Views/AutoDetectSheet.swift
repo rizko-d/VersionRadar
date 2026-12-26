@@ -44,7 +44,7 @@ struct AutoDetectSheet: View {
             .frame(width: 36, height: 36)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Deteksi Otomatis")
+                Text("Auto-Detect Tools")
                     .font(.system(size: 15, weight: .bold))
                 Text(headerSubtitle)
                     .font(.system(size: 12))
@@ -74,18 +74,18 @@ struct AutoDetectSheet: View {
     }
 
     private var headerSubtitle: String {
-        if isScanning { return "Memindai PATH, Homebrew, dan paket npm global…" }
-        if results.isEmpty { return "Tidak ada tool baru yang ditemukan" }
-        return "Ditemukan \(results.count) tool yang belum ada di daftar"
+        if isScanning { return "Scanning PATH, Homebrew, and global npm packages…" }
+        if results.isEmpty { return "No new tools found" }
+        return "Found \(results.count) \(results.count == 1 ? "tool" : "tools") not yet in your list"
     }
 
     private var scanningView: some View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text("Memindai tool yang terpasang…")
+            Text("Scanning installed tools…")
                 .font(.system(size: 13, weight: .medium))
-            Text("Biasanya hanya butuh beberapa detik.")
+            Text("This usually takes just a few seconds.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
         }
@@ -96,9 +96,9 @@ struct AutoDetectSheet: View {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 34))
                 .foregroundStyle(Theme.ok)
-            Text("Semua tool yang terdeteksi sudah ada di daftar")
+            Text("All detected tools are already tracked")
                 .font(.system(size: 13, weight: .semibold))
-            Text("Kamu tetap bisa menambah tool secara manual lewat tombol +.")
+            Text("You can still add custom tools manually using the + button.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
         }
@@ -137,7 +137,7 @@ struct AutoDetectSheet: View {
                     .background(Capsule().fill(Color.primary.opacity(0.08)))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(allSelected ? "Kosongkan" : "Pilih semua") {
+                Button(allSelected ? "Clear" : "Select all") {
                     if allSelected {
                         selected.subtract(ids)
                     } else {
@@ -220,16 +220,16 @@ struct AutoDetectSheet: View {
             Button {
                 Task { await scan() }
             } label: {
-                Label("Pindai ulang", systemImage: "arrow.clockwise")
+                Label("Rescan", systemImage: "arrow.clockwise")
             }
             .disabled(isScanning)
 
             Spacer()
 
-            Button("Batal") { dismiss() }
+            Button("Cancel") { dismiss() }
                 .keyboardShortcut(.cancelAction)
 
-            Button(selected.isEmpty ? "Tambah Tool" : "Tambah \(selected.count) Tool") {
+            Button(selected.isEmpty ? "Add Tools" : "Add \(selected.count) \(selected.count == 1 ? "Tool" : "Tools")") {
                 let picked = results.filter { selected.contains($0.id) }.map(\.tool)
                 store.addTools(picked)
                 dismiss()

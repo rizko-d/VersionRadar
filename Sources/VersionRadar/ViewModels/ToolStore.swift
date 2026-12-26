@@ -316,7 +316,7 @@ final class ToolStore {
         if result.exitCode != 0 {
             finishedState.updateLog += "\n[Exit code: \(result.exitCode)]"
         } else {
-            finishedState.updateLog += "\n[Selesai dengan sukses]"
+            finishedState.updateLog += "\n[Completed successfully]"
         }
         states[tool.id] = finishedState
 
@@ -329,7 +329,7 @@ final class ToolStore {
            afterState.status == .updateAvailable,
            afterState.installedVersion == before {
             let pathNote = afterState.binaryPath.map { " (\($0))" } ?? ""
-            afterState.updateLog += "\n⚠️ Versi aktif masih \(before)\(pathNote). Kemungkinan ada instalasi lain yang lebih diprioritaskan di PATH (cek dengan: which -a \(ToolDetector.binaryName(of: tool.localCommand) ?? tool.name.lowercased()))."
+            afterState.updateLog += "\n⚠️ Active version is still \(before)\(pathNote). Another installation earlier in PATH may be shadowing it (check with: which -a \(ToolDetector.binaryName(of: tool.localCommand) ?? tool.name.lowercased()))."
             states[tool.id] = afterState
         }
     }

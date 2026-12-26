@@ -19,8 +19,9 @@ final class NotificationManager {
     func notifyUpdatesAvailable(toolNames: [String]) {
         guard isBundleAvailable, !toolNames.isEmpty else { return }
         let content = UNMutableNotificationContent()
-        content.title = "VersionRadar: \(toolNames.count) update tersedia"
-        content.body = toolNames.prefix(5).joined(separator: ", ") + (toolNames.count > 5 ? ", ..." : "")
+        let count = toolNames.count
+        content.title = "VersionRadar: \(count) \(count == 1 ? "update" : "updates") available"
+        content.body = toolNames.prefix(5).joined(separator: ", ") + (count > 5 ? ", ..." : "")
         content.sound = .default
 
         let request = UNNotificationRequest(

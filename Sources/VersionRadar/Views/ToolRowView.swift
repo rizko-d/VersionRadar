@@ -65,7 +65,7 @@ struct ToolRowView: View {
         let mono = Font.system(size: 11, design: .monospaced)
         switch state.status {
         case .checking:
-            Text("Memeriksa…")
+            Text("Checking…")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         case .updateAvailable:
@@ -85,12 +85,12 @@ struct ToolRowView: View {
                 Text(state.installedVersion ?? "?")
                     .font(mono)
                     .foregroundStyle(.secondary)
-                Text("Terbaru")
+                Text("Up to date")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Theme.ok)
             }
         case .notInstalled:
-            Text(state.latestVersion.map { "Belum terpasang · terbaru \($0)" } ?? "Belum terpasang")
+            Text(state.latestVersion.map { "Not installed · latest \($0)" } ?? "Not installed")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         case .error(let msg):
@@ -111,7 +111,7 @@ struct ToolRowView: View {
         if state.isUpdating {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Memperbarui…")
+                Text("Updating…")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -121,14 +121,14 @@ struct ToolRowView: View {
             Button {
                 showLog.toggle()
             } label: {
-                Label("Gagal", systemImage: "exclamationmark.triangle.fill")
+                Label("Failed", systemImage: "exclamationmark.triangle.fill")
             }
             .buttonStyle(PillButtonStyle(fill: Theme.danger.opacity(0.18), foreground: Theme.danger))
-            .help("Update gagal – klik untuk melihat log")
+            .help("Update failed — click to view log")
         } else if state.status == .updateAvailable && !state.suggestedUpdateCommand.isEmpty {
             Button("Update", action: onUpdate)
                 .buttonStyle(PillButtonStyle(fill: Theme.update))
-                .help("Menjalankan: \(state.suggestedUpdateCommand)")
+                .help("Runs: \(state.suggestedUpdateCommand)")
         } else {
             switch state.status {
             case .upToDate:
@@ -156,24 +156,24 @@ struct ToolRowView: View {
                 Button {
                     onCopyCommand(state.suggestedUpdateCommand)
                 } label: {
-                    Label("Salin perintah update", systemImage: "doc.on.doc")
+                    Label("Copy update command", systemImage: "doc.on.doc")
                 }
             }
             Button(action: onCheck) {
-                Label("Cek ulang", systemImage: "arrow.clockwise")
+                Label("Check again", systemImage: "arrow.clockwise")
             }
             if !state.updateLog.isEmpty {
                 Button {
                     showLog.toggle()
                 } label: {
-                    Label(showLog ? "Sembunyikan log" : "Tampilkan log", systemImage: "text.alignleft")
+                    Label(showLog ? "Hide log" : "Show log", systemImage: "text.alignleft")
                 }
             }
             if let url = URL(string: tool.releaseNotesURL), !tool.releaseNotesURL.isEmpty {
                 Button {
                     NSWorkspace.shared.open(url)
                 } label: {
-                    Label("Buka release notes", systemImage: "safari")
+                    Label("Open release notes", systemImage: "safari")
                 }
             }
             Divider()
@@ -181,7 +181,7 @@ struct ToolRowView: View {
                 Label("Edit…", systemImage: "slider.horizontal.3")
             }
             Button(action: onHide) {
-                Label("Sembunyikan dari daftar", systemImage: "eye.slash")
+                Label("Hide from list", systemImage: "eye.slash")
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -193,7 +193,7 @@ struct ToolRowView: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .opacity(isHovering ? 1 : 0.45)
-        .help("Opsi lainnya")
+        .help("More options")
     }
 
     private var logView: some View {

@@ -10,19 +10,19 @@ enum DetectGroup: Int, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .popular: return "Tool Populer"
-        case .npmGlobal: return "Paket npm Global"
-        case .brewFormula: return "Homebrew Formula"
-        case .brewCask: return "Homebrew Cask (Aplikasi)"
+        case .popular: return "Popular Tools"
+        case .npmGlobal: return "Global npm Packages"
+        case .brewFormula: return "Homebrew Formulae"
+        case .brewCask: return "Homebrew Casks (Apps)"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .popular: return "Runtime & CLI yang dikenali dan ditemukan di PATH"
-        case .npmGlobal: return "Dipasang dengan npm install -g"
-        case .brewFormula: return "Formula yang kamu install langsung (bukan dependensi)"
-        case .brewCask: return "Aplikasi yang dipasang lewat brew install --cask"
+        case .popular: return "Recognized runtimes & CLIs found in your PATH"
+        case .npmGlobal: return "Installed globally via npm install -g"
+        case .brewFormula: return "Top-level formulae you installed directly (excluding dependencies)"
+        case .brewCask: return "macOS apps installed via brew install --cask"
         }
     }
 

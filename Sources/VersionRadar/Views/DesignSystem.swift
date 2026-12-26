@@ -17,9 +17,9 @@ enum Theme {
 
 enum RelativeTime {
     static func string(_ date: Date, now: Date = Date()) -> String {
-        if now.timeIntervalSince(date) < 5 { return "baru saja" }
+        if now.timeIntervalSince(date) < 5 { return "just now" }
         let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "id_ID")
+        formatter.locale = Locale(identifier: "en_US")
         formatter.unitsStyle = .full
         return formatter.localizedString(for: date, relativeTo: now)
     }

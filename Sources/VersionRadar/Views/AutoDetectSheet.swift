@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AutoDetectSheet: View {
     @Bindable var store: ToolStore
+    var previewResults: [DetectedTool]? = nil
     @Environment(\.dismiss) private var dismiss
 
     @State private var isScanning = true
@@ -252,6 +253,12 @@ struct AutoDetectSheet: View {
     }
 
     private func scan() async {
+        if let previewResults {
+            results = previewResults
+            selected = Set(previewResults.filter { $0.group.defaultSelected }.map(\.id))
+            isScanning = false
+            return
+        }
         isScanning = true
         let found = await ToolDetector.shared.detect(existing: store.tools)
         results = found

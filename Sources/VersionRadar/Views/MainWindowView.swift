@@ -137,45 +137,63 @@ struct MainWindowView: View {
 
             Divider()
 
-            List(filteredTools, selection: $selectedToolID) { tool in
-                let st = store.state(for: tool)
-                HStack(spacing: 10) {
-                    Image(systemName: tool.symbolName)
-                        .foregroundStyle(statusColor(st.status))
-                        .frame(width: 22)
+            ScrollView {
+                LazyVStack(spacing: 4) {
+                    ForEach(filteredTools) { tool in
+                        let st = store.state(for: tool)
+                        let isSelected = (selectedToolID == tool.id)
+                        Button {
+                            selectedToolID = tool.id
+                        } label: {
+                            HStack(spacing: 10) {
+                                ToolIconBadge(symbol: tool.symbolName, color: statusColor(st.status), size: 28)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(tool.name)
-                                .font(.body.weight(.medium))
-                                .opacity(tool.isEnabled ? 1 : 0.5)
-                            if !tool.isEnabled {
-                                Text("Disabled")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(tool.name)
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.primary)
+                                            .opacity(tool.isEnabled ? 1 : 0.5)
+                                        if !tool.isEnabled {
+                                            Text("Disabled")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+
+                                    Text(sidebarSubtitle(for: tool, state: st))
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .foregroundStyle(st.status == .updateAvailable ? Theme.update : Color.secondary)
+                                        .lineLimit(1)
+                                }
+
+                                Spacer()
+
+                                if st.status == .checking || st.isUpdating {
+                                    ProgressView().controlSize(.small)
+                                } else if st.status == .updateAvailable {
+                                    Circle()
+                                        .fill(Theme.update)
+                                        .frame(width: 8, height: 8)
+                                }
                             }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(isSelected ? Theme.info.opacity(0.18) : Color.clear)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(isSelected ? Theme.info.opacity(0.4) : Color.clear, lineWidth: 1)
+                            )
+                            .contentShape(Rectangle())
                         }
-
-                        Text(sidebarSubtitle(for: tool, state: st))
-                            .font(.caption)
-                            .foregroundStyle(st.status == .updateAvailable ? Theme.update : Color.secondary)
-                            .lineLimit(1)
-                    }
-
-                    Spacer()
-
-                    if st.status == .checking || st.isUpdating {
-                        ProgressView().controlSize(.small)
-                    } else if st.status == .updateAvailable {
-                        Circle()
-                            .fill(Theme.update)
-                            .frame(width: 8, height: 8)
+                        .buttonStyle(.plain)
                     }
                 }
-                .padding(.vertical, 3)
-                .tag(tool.id)
+                .padding(8)
             }
-            .listStyle(.sidebar)
         }
     }
 

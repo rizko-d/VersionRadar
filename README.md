@@ -11,6 +11,18 @@ A lightweight, native **macOS menu bar app** built with **SwiftUI** to automatic
   <img src="docs/screenshot-popover.png" alt="VersionRadar macOS Menu Bar Popover" width="420" />
 </p>
 
+## Screenshots
+
+### Full Dashboard & Live Update Logs
+<p align="center">
+  <img src="docs/screenshot-dashboard.png" alt="VersionRadar Full Dashboard Window" width="820" />
+</p>
+
+### Auto-Detect Installed Tools
+<p align="center">
+  <img src="docs/screenshot-autodetect.png" alt="VersionRadar Auto-Detect Tools Sheet" width="600" />
+</p>
+
 ## Why VersionRadar?
 
 Keeping local runtimes and package managers up to date on macOS usually means running separate commands across `brew`, `npm`, `pip`, `rustup`, `nvm`, and more. **VersionRadar** brings them together in one native SwiftUI status bar utility with automatic tool detection, smart update commands, and real-time logs.

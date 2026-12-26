@@ -1,0 +1,9 @@
+# macOS
+.DS_Store
+
+# Build artifacts & packaged app bundle
+.build/
+.swiftpm/
+VersionRadar.app/
+*.xcodeproj/
+DerivedData/

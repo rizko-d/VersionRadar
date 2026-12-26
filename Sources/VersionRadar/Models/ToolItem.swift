@@ -1,0 +1,143 @@
+import Foundation
+
+enum VersionSourceKind: String, Codable, CaseIterable, Identifiable, Hashable {
+    case nodeLTS
+    case nodeCurrent
+    case npmRegistry
+    case pypi
+    case pythonOfficial
+    case homebrewFormula
+    case homebrewCask
+    case githubRelease
+    case jsonKeyPath
+    case shellCommand
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .nodeLTS: return "Node.js Official (LTS)"
+        case .nodeCurrent: return "Node.js Official (Current)"
+        case .npmRegistry: return "npm Registry"
+        case .pypi: return "PyPI Package"
+        case .pythonOfficial: return "Python Official (endoflife.date)"
+        case .homebrewFormula: return "Homebrew Formula"
+        case .homebrewCask: return "Homebrew Cask"
+        case .githubRelease: return "GitHub Latest Release"
+        case .jsonKeyPath: return "Custom JSON API"
+        case .shellCommand: return "Shell Command"
+        }
+    }
+
+    var paramLabel: String {
+        switch self {
+        case .nodeLTS, .nodeCurrent, .pythonOfficial:
+            return "Parameter (optional)"
+        case .npmRegistry:
+            return "npm package name (e.g. npm, pnpm, typescript)"
+        case .pypi:
+            return "PyPI package name (e.g. pip, uv)"
+        case .homebrewFormula:
+            return "Formula name (e.g. git, go, bun, deno)"
+        case .homebrewCask:
+            return "Cask token (e.g. docker, visual-studio-code)"
+        case .githubRelease:
+            return "GitHub repo (owner/repo)"
+        case .jsonKeyPath:
+            return "JSON Endpoint URL"
+        case .shellCommand:
+            return "Shell command printing latest version"
+        }
+    }
+
+    var requiresParam: Bool {
+        switch self {
+        case .nodeLTS, .nodeCurrent, .pythonOfficial:
+            return false
+        default:
+            return true
+        }
+    }
+
+    var supportsSecondaryParam: Bool {
+        self == .jsonKeyPath
+    }
+}
+
+struct ToolItem: Identifiable, Codable, Equatable, Hashable {
+    var id: UUID
+    var name: String
+    var symbolName: String
+    var category: String
+    var localCommand: String
+    var localVersionRegex: String
+    var sourceKind: VersionSourceKind
+    var sourceParam: String
+    var sourceSecondaryParam: String
+    var updateCommand: String
+    var releaseNotesURL: String
+    var isEnabled: Bool
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        symbolName: String = "terminal.fill",
+        category: String = "Tool",
+        localCommand: String,
+        localVersionRegex: String = "",
+        sourceKind: VersionSourceKind,
+        sourceParam: String = "",
+        sourceSecondaryParam: String = "",
+        updateCommand: String = "",
+        releaseNotesURL: String = "",
+        isEnabled: Bool = true
+    ) {
+        self.id = id
+        self.name = name
+        self.symbolName = symbolName
+        self.category = category
+        self.localCommand = localCommand
+        self.localVersionRegex = localVersionRegex
+        self.sourceKind = sourceKind
+        self.sourceParam = sourceParam
+        self.sourceSecondaryParam = sourceSecondaryParam
+        self.updateCommand = updateCommand
+        self.releaseNotesURL = releaseNotesURL
+        self.isEnabled = isEnabled
+    }
+}
+
+enum ToolCheckStatus: Equatable {
+    case idle
+    case checking
+    case upToDate
+    case updateAvailable
+    case notInstalled
+    case error(String)
+
+    var sortOrder: Int {
+        switch self {
+        case .updateAvailable: return 0
+        case .checking: return 1
+        case .error: return 2
+        case .upToDate: return 3
+        case .notInstalled: return 4
+        case .idle: return 5
+        }
+    }
+}
+
+struct ToolRuntimeState: Equatable {
+    var status: ToolCheckStatus = .idle
+    var installedVersion: String?
+    var latestVersion: String?
+    var binaryPath: String?
+    var installSourceHint: String?
+    var suggestedUpdateCommand: String = ""
+    var lastCheckedAt: Date?
+    var isUpdating: Bool = false
+    var updateLog: String = ""
+    var lastUpdateSucceeded: Bool?
+    /// Sort key that only changes once a check settles, so rows don't jump while refreshing.
+    var displaySortOrder: Int = 5
+}

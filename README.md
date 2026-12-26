@@ -7,6 +7,10 @@
 
 A lightweight, native **macOS menu bar app** built with **SwiftUI** to automatically detect, monitor, and update your local developer tools — **Node.js (LTS/Current)**, **npm**, **Python**, **pip**, **Homebrew** (formulae & casks), **Git**, **Go**, **Rust**, **pnpm**, **Yarn**, **Bun**, **Deno**, and any custom CLI tool — right from your Mac menu bar.
 
+<p align="center">
+  <img src="docs/screenshot-popover.png" alt="VersionRadar macOS Menu Bar Popover" width="420" />
+</p>
+
 ## Why VersionRadar?
 
 Keeping local runtimes and package managers up to date on macOS usually means running separate commands across `brew`, `npm`, `pip`, `rustup`, `nvm`, and more. **VersionRadar** brings them together in one native SwiftUI status bar utility with automatic tool detection, smart update commands, and real-time logs.

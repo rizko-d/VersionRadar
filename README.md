@@ -98,6 +98,13 @@ Tracked tools are stored in:
 
 Preferences (auto-check interval and notification toggle) are stored in `UserDefaults`.
 
+## Reporting Bugs & Contributing
+
+Found a bug, a broken update command, or want to request a new tool preset / feature?
+
+- **Bug reports & feature requests:** Open an issue at https://github.com/rizko-d/VersionRadar/issues — include your macOS version, the tool name, and the update log output if applicable.
+- **Pull requests:** Contributions, fixes, and new presets are welcome! Feel free to fork the repository and submit a pull request at https://github.com/rizko-d/VersionRadar/pulls.
+
 ## License
 
 MIT

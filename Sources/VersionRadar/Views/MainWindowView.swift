@@ -431,9 +431,10 @@ struct MainWindowView: View {
 
     private var settingsSheet: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 8) {
                 Text("VersionRadar Settings")
                     .font(.headline)
+                SourceChip(text: "v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")")
                 Spacer()
                 Button("Done") { showSettingsSheet = false }
                     .keyboardShortcut(.defaultAction)

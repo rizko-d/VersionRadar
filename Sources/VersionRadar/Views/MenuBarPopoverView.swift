@@ -77,8 +77,11 @@ struct MenuBarPopoverView: View {
             AppGlyph(size: 32)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("VersionRadar")
-                    .font(.system(size: 14, weight: .bold))
+                HStack(spacing: 6) {
+                    Text("VersionRadar")
+                        .font(.system(size: 14, weight: .bold))
+                    SourceChip(text: "v\(appVersion)")
+                }
                 TimelineView(.periodic(from: .now, by: 10)) { context in
                     Text(lastCheckedText(now: context.date))
                         .font(.system(size: 11))
@@ -98,6 +101,10 @@ struct MenuBarPopoverView: View {
                 onOpenWindow(.add)
             }
         }
+    }
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
     }
 
     private func lastCheckedText(now: Date) -> String {

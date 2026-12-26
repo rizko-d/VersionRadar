@@ -107,6 +107,26 @@ Tracked tools are stored in:
 
 Preferences (auto-check interval and notification toggle) are stored in `UserDefaults`.
 
+## Roadmap
+
+### v1.1 — Core Experience & Polish
+- [ ] **Launch at Login**: Native toggle (`SMAppService`) to start VersionRadar automatically on macOS startup.
+- [ ] **Dashboard UI Redesign**: Bring the menu bar popover's refined card & pill design to the full Dashboard window.
+- [ ] **Inline Release Notes**: Preview GitHub release changelogs directly inside the app before updating.
+- [ ] **Skip / Mute Version**: Ignore specific versions or defer major breaking updates per tool.
+- [ ] **Open in Terminal Fallback**: Run interactive or `sudo`-required update commands directly in Terminal / iTerm.
+
+### v1.2 — Distribution & Power Features
+- [ ] **GitHub Releases & Homebrew Cask**: Prebuilt Universal (`.dmg`/`.zip`) releases for Apple Silicon & Intel, plus `brew install --cask`.
+- [ ] **Import / Export Config**: Back up and sync `tools.json` across multiple Macs.
+- [ ] **Deeper Version Manager Support**: First-class workflows for `nvm`, `fnm`, `Volta`, `pyenv`, `mise`, and `asdf` (including LTS channel locking).
+- [ ] **Update History**: Persistent log of past updates and their exit status.
+
+### v2.0 — Advanced & Ecosystem
+- [ ] **Project-Aware Version Checks**: Read `.nvmrc`, `.node-version`, `.python-version`, and `mise.toml` in pinned project folders to flag mismatches.
+- [ ] **Multi-Language UI (i18n)**: Switchable interface languages in Settings (English, Bahasa Indonesia, etc.).
+- [ ] **Global Shortcut & Menu Bar Customization**: Configurable global hotkey and menu bar icon/badge styles.
+
 ## Reporting Bugs & Contributing
 
 Found a bug, a broken update command, or want to request a new tool preset / feature?

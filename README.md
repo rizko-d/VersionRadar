@@ -5,11 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![GitHub Issues](https://img.shields.io/github/issues/rizko-d/VersionRadar)](https://github.com/rizko-d/VersionRadar/issues)
 
-A lightweight, native **macOS menu bar app** built with **SwiftUI** to automatically detect, monitor, and update your local developer tools — **Node.js (LTS/Current)**, **npm**, **Python**, **pip**, **Homebrew** (formulae & casks), **Git**, **Go**, **Rust**, **pnpm**, **Yarn**, **Bun**, **Deno**, and any custom CLI tool — right from your Mac menu bar.
-
-<p align="center">
-  <img src="docs/screenshot-popover.png" alt="VersionRadar macOS Menu Bar Popover" width="420" />
-</p>
+A lightweight, native **macOS menu bar app** built with **SwiftUI** to automatically detect, monitor, scan for **CVEs & End-of-Life (EOL)** risks, update, and safely uninstall your local developer tools — **Node.js (LTS/Current)**, **npm**, **Python**, **pip**, **Homebrew** (formulae & casks), **Git**, **Go**, **Rust**, **pnpm**, **Yarn**, **Bun**, **Deno**, and any custom CLI tool — **100% locally with zero telemetry**.
 
 ## Screenshots
 
@@ -38,7 +34,7 @@ A lightweight, native **macOS menu bar app** built with **SwiftUI** to automatic
 
 ## Why VersionRadar?
 
-Keeping local runtimes and package managers up to date on macOS usually means running separate commands across `brew`, `npm`, `pip`, `rustup`, `nvm`, and more. **VersionRadar** brings them together in one native SwiftUI status bar utility with automatic tool detection, smart update commands, and real-time logs.
+Keeping local runtimes, package managers, and CLI tools up to date — and free from known vulnerabilities — usually means juggling separate commands across `brew`, `npm`, `pip`, `rustup`, `nvm`, and security advisories. **VersionRadar** brings everything together in one native SwiftUI menu bar utility with auto-detection, **OSV.dev CVE & EOL scanning**, one-click updates, safe uninstalls with Terminal fallback, and real-time logs — running **100% locally** on your Mac without sending any personal data or telemetry.
 
 ## Features
 

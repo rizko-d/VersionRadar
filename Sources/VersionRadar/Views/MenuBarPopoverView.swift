@@ -12,7 +12,7 @@ struct MenuBarPopoverView: View {
     @FocusState private var searchFocused: Bool
 
     enum Filter: CaseIterable, Identifiable {
-        case all, updates, upToDate
+        case all, updates, security, upToDate
 
         var id: Self { self }
 
@@ -20,6 +20,7 @@ struct MenuBarPopoverView: View {
             switch self {
             case .all: return "All"
             case .updates: return "Updates"
+            case .security: return "Security"
             case .upToDate: return "Up to Date"
             }
         }
@@ -51,7 +52,7 @@ struct MenuBarPopoverView: View {
 
             footer
         }
-        .frame(width: 400)
+        .frame(width: 436)
         .onChange(of: store.firstRunDetectedCount) { _, count in
             if count > 0 { showToast("\(count) \(count == 1 ? "tool" : "tools") auto-detected") }
         }
@@ -118,15 +119,16 @@ struct MenuBarPopoverView: View {
     @ViewBuilder
     private var statusBanner: some View {
         let count = store.updateAvailableCount
+        let secCount = store.securityAlertCount
         let firstLoad = store.lastGlobalCheck == nil && store.isCheckingAll
-        let tint: Color = firstLoad ? Theme.info : (count > 0 ? Theme.update : Theme.ok)
+        let tint: Color = firstLoad ? Theme.info : (secCount > 0 ? Theme.danger : (count > 0 ? Theme.update : Theme.ok))
 
         HStack(spacing: 10) {
             ZStack {
                 if firstLoad {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: count > 0 ? "arrow.down.circle.fill" : "checkmark.seal.fill")
+                    Image(systemName: secCount > 0 ? "exclamationmark.shield.fill" : (count > 0 ? "arrow.down.circle.fill" : "checkmark.seal.fill"))
                         .font(.system(size: 20))
                         .foregroundStyle(tint)
                 }
@@ -134,9 +136,9 @@ struct MenuBarPopoverView: View {
             .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(firstLoad ? "Checking versions…" : (count > 0 ? "\(count) \(count == 1 ? "update" : "updates") available" : "All up to date"))
+                Text(bannerTitle(count: count, secCount: secCount, firstLoad: firstLoad))
                     .font(.system(size: 13, weight: .semibold))
-                Text(bannerSubtitle(count: count, firstLoad: firstLoad))
+                Text(bannerSubtitle(count: count, secCount: secCount, firstLoad: firstLoad))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -173,9 +175,24 @@ struct MenuBarPopoverView: View {
         )
     }
 
-    private func bannerSubtitle(count: Int, firstLoad: Bool) -> String {
+    private func bannerTitle(count: Int, secCount: Int, firstLoad: Bool) -> String {
+        if firstLoad { return "Checking versions…" }
+        if secCount > 0 && count > 0 {
+            return "\(count) \(count == 1 ? "update" : "updates") · \(secCount) security \(secCount == 1 ? "alert" : "alerts")"
+        }
+        if secCount > 0 {
+            return "\(secCount) security \(secCount == 1 ? "alert" : "alerts") detected"
+        }
+        if count > 0 {
+            return "\(count) \(count == 1 ? "update" : "updates") available"
+        }
+        return "All up to date"
+    }
+
+    private func bannerSubtitle(count: Int, secCount: Int, firstLoad: Bool) -> String {
         if firstLoad { return "Fetching latest versions online" }
         if store.isUpdatingAll { return "Running updates one by one" }
+        if secCount > 0 { return "Open Dashboard for CVE & EOL details" }
         if count > 0 { return "Update individually or all at once" }
         return "\(store.upToDateCount) \(store.upToDateCount == 1 ? "tool" : "tools") up to date"
     }
@@ -207,12 +224,12 @@ struct MenuBarPopoverView: View {
                         .fill(Color.primary.opacity(0.07))
                 )
             } else {
-                ForEach(Filter.allCases) { f in
+                ForEach(visibleFilters) { f in
                     FilterChip(
                         title: f.title,
                         count: count(for: f),
                         isSelected: filter == f,
-                        badgeColor: f == .updates ? Theme.update : .secondary
+                        badgeColor: f == .security ? Theme.danger : (f == .updates ? Theme.update : .secondary)
                     ) {
                         withAnimation(.easeOut(duration: 0.15)) { filter = f }
                     }
@@ -232,10 +249,18 @@ struct MenuBarPopoverView: View {
         isSearching = false
     }
 
+    private var visibleFilters: [Filter] {
+        if store.securityAlertCount > 0 {
+            return [.all, .updates, .security, .upToDate]
+        }
+        return [.all, .updates, .upToDate]
+    }
+
     private func count(for filter: Filter) -> Int {
         switch filter {
         case .all: return store.enabledTools.count
         case .updates: return store.updateAvailableCount
+        case .security: return store.securityAlertCount
         case .upToDate: return store.upToDateCount
         }
     }
@@ -373,6 +398,7 @@ struct MenuBarPopoverView: View {
             switch filter {
             case .all: return true
             case .updates: return st.status == .updateAvailable
+            case .security: return st.hasSecurityAlert
             case .upToDate: return st.status == .upToDate
             }
         }

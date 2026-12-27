@@ -138,6 +138,15 @@ struct ToolRuntimeState: Equatable {
     var isUpdating: Bool = false
     var updateLog: String = ""
     var lastUpdateSucceeded: Bool?
+    var security: SecurityScanResult = SecurityScanResult()
     /// Sort key that only changes once a check settles, so rows don't jump while refreshing.
     var displaySortOrder: Int = 5
+
+    var hasSecurityAlert: Bool {
+        security.totalAdvisoryCount > 0 || security.isEOL
+    }
+
+    var highestSeverity: AdvisorySeverity? {
+        security.advisories.first?.severity
+    }
 }

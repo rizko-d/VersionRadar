@@ -37,10 +37,16 @@ struct VersionRadarApp: App {
     @ViewBuilder
     private var menuBarLabel: some View {
         HStack(spacing: 4) {
-            Image(systemName: store.updateAvailableCount > 0 ? "arrow.down.circle.fill" : "arrow.triangle.2.circlepath.circle")
-            if store.updateAvailableCount > 0 {
-                Text("\(store.updateAvailableCount)")
+            if store.securityAlertCount > 0 {
+                Image(systemName: "exclamationmark.shield.fill")
+                Text("\(store.securityAlertCount)")
                     .font(.caption2.bold())
+            } else {
+                Image(systemName: store.updateAvailableCount > 0 ? "arrow.down.circle.fill" : "arrow.triangle.2.circlepath.circle")
+                if store.updateAvailableCount > 0 {
+                    Text("\(store.updateAvailableCount)")
+                        .font(.caption2.bold())
+                }
             }
         }
     }

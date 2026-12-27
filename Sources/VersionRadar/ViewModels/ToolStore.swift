@@ -31,11 +31,18 @@ final class ToolStore {
         }
     }
 
+    var securityChecksEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(securityChecksEnabled, forKey: Self.securityKey)
+        }
+    }
+
     private var timerTask: Task<Void, Never>?
     private var previousNotifiedVersions: [UUID: String] = [:]
 
     private static let intervalKey = "VersionRadar.checkIntervalMinutes"
     private static let notifyKey = "VersionRadar.notificationsEnabled"
+    private static let securityKey = "VersionRadar.securityChecksEnabled"
 
     private var storageURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -52,6 +59,12 @@ final class ToolStore {
             self.notificationsEnabled = true
         } else {
             self.notificationsEnabled = UserDefaults.standard.bool(forKey: Self.notifyKey)
+        }
+
+        if UserDefaults.standard.object(forKey: Self.securityKey) == nil {
+            self.securityChecksEnabled = true
+        } else {
+            self.securityChecksEnabled = UserDefaults.standard.bool(forKey: Self.securityKey)
         }
 
         loadTools()
@@ -71,6 +84,14 @@ final class ToolStore {
 
     var upToDateCount: Int {
         tools.filter { $0.isEnabled && states[$0.id]?.status == .upToDate }.count
+    }
+
+    var securityAlertCount: Int {
+        tools.filter { $0.isEnabled && (states[$0.id]?.hasSecurityAlert == true) }.count
+    }
+
+    var totalCVECount: Int {
+        tools.filter(\.isEnabled).reduce(0) { $0 + (states[$1.id]?.security.totalAdvisoryCount ?? 0) }
     }
 
     /// Runs available updates one at a time (package managers like brew hold locks).
@@ -285,7 +306,13 @@ final class ToolStore {
             }
         }
 
-        next.displaySortOrder = next.status.sortOrder
+        if securityChecksEnabled, let installedVersion {
+            next.security = await SecurityScanner.shared.scan(tool: tool, installedVersion: installedVersion)
+        } else {
+            next.security = SecurityScanResult()
+        }
+
+        next.displaySortOrder = next.hasSecurityAlert ? -1 : next.status.sortOrder
         states[tool.id] = next
     }
 

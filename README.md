@@ -13,6 +13,14 @@ A lightweight, native **macOS menu bar app** built with **SwiftUI** to automatic
 
 ## Screenshots
 
+### Security Alerts (CVE & End-of-Life Scanner)
+<p align="center">
+  <img src="docs/screenshot-security-popover.png" alt="VersionRadar Menu Bar Security Alerts" width="420" />
+</p>
+<p align="center">
+  <img src="docs/screenshot-security-dashboard.png" alt="VersionRadar Dashboard CVE & EOL Advisories" width="820" />
+</p>
+
 ### Full Dashboard & Live Update Logs
 <p align="center">
   <img src="docs/screenshot-dashboard.png" alt="VersionRadar Full Dashboard Window" width="820" />
@@ -47,6 +55,10 @@ Keeping local runtimes and package managers up to date on macOS usually means ru
   - GitHub Latest Releases (with tag fallback)
   - Custom JSON API + dot key path
   - Custom Shell Command
+- **CVE & End-of-Life (EOL) Security Scanner**:
+  - Queries **OSV.dev** for known CVEs affecting installed packages (`npm`, `PyPI`, `Go stdlib`) and **endoflife.date** for End-of-Life runtimes (`Node.js`, `Python`, `Go`, `Ruby`, `PHP`, `Java`, `Bun`).
+  - Highlights vulnerable or EOL tools with red security badges, prioritizes them at the top of your list, and displays CVE IDs, summaries, fixed versions, and advisory links in the Dashboard.
+  - **100% local & privacy-first**: only public package names and version numbers are queried — no local paths, source code, or telemetry are ever sent.
 - **Background Checks & Notifications**: Optional periodic checks (Manual, 1h, 6h, 24h) with native macOS notifications.
 
 ## Requirements
@@ -91,10 +103,12 @@ VersionRadar/
 │   ├── VersionRadarApp.swift     # MenuBarExtra + Dashboard Window entry point
 │   ├── Models/
 │   │   ├── SemVer.swift          # Semantic version extraction & comparison
-│   │   └── ToolItem.swift        # Tool configuration & runtime state models
+│   │   ├── ToolItem.swift        # Tool configuration & runtime state models
+│   │   └── SecurityAdvisory.swift # CVE & EOL advisory models
 │   ├── Services/
 │   │   ├── ShellExecutor.swift   # Login zsh PATH resolution & streaming command runner
 │   │   ├── VersionFetcher.swift  # Online version fetchers (npm, PyPI, Homebrew, GitHub, JSON)
+│   │   ├── SecurityScanner.swift # OSV.dev CVE & endoflife.date EOL scanner
 │   │   ├── PresetCatalog.swift   # Built-in presets & smart update command resolver
 │   │   ├── ToolDetector.swift    # Auto-scanner for PATH, Homebrew, and npm globals
 │   │   └── NotificationManager.swift

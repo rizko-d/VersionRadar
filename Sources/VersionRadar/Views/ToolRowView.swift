@@ -26,6 +26,7 @@ struct ToolRowView: View {
                         if let hint = state.installSourceHint {
                             SourceChip(text: hint)
                         }
+                        securityChip
                     }
                     versionLine
                 }
@@ -225,6 +226,33 @@ struct ToolRowView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.black.opacity(0.18))
         )
+    }
+
+    @ViewBuilder
+    private var securityChip: some View {
+        let cveCount = state.security.totalAdvisoryCount
+        if cveCount > 0 {
+            let ids = state.security.advisories.prefix(3).map(\.id).joined(separator: ", ")
+            HStack(spacing: 3) {
+                Image(systemName: "exclamationmark.shield.fill")
+                    .font(.system(size: 8.5, weight: .bold))
+                Text("\(cveCount) \(cveCount == 1 ? "CVE" : "CVEs")")
+            }
+            .font(.system(size: 9.5, weight: .bold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1.5)
+            .background(Capsule().fill(Theme.danger.opacity(0.20)))
+            .foregroundStyle(Theme.danger)
+            .help("Known vulnerabilities: \(ids)")
+        } else if state.security.isEOL {
+            Text("EOL")
+                .font(.system(size: 9.5, weight: .bold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 1.5)
+                .background(Capsule().fill(Theme.danger.opacity(0.18)))
+                .foregroundStyle(Theme.danger)
+                .help(state.security.eolDate.map { "End-of-Life since \($0)" } ?? "End-of-Life runtime version")
+        }
     }
 
     private var statusColor: Color {

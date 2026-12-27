@@ -133,8 +133,10 @@ struct FilterChip: View {
                         .background(Capsule().fill(badgeColor.opacity(isSelected ? 0.25 : 0.15)))
                 }
             }
-            .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-            .padding(.horizontal, 10)
+            .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .foregroundStyle(isSelected ? Color.primary : Color.secondary)
             .background(

@@ -171,6 +171,10 @@ struct MainWindowView: View {
 
                                 if st.status == .checking || st.isUpdating {
                                     ProgressView().controlSize(.small)
+                                } else if st.hasSecurityAlert {
+                                    Image(systemName: "exclamationmark.shield.fill")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(Theme.danger)
                                 } else if st.status == .updateAvailable {
                                     Circle()
                                         .fill(Theme.update)
@@ -205,6 +209,9 @@ struct MainWindowView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     detailHeader(tool: tool, state: st)
                     versionCards(tool: tool, state: st)
+                    if st.security.scanned || st.hasSecurityAlert {
+                        securityAdvisoriesCard(tool: tool, state: st)
+                    }
                     environmentDetails(tool: tool, state: st)
                     updateCommandCard(tool: tool, state: st)
 
@@ -322,6 +329,115 @@ struct MainWindowView: View {
         .padding(14)
         .background(Color(nsColor: .controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func securityAdvisoriesCard(tool: ToolItem, state: ToolRuntimeState) -> some View {
+        let sec = state.security
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Security Advisories (CVE & EOL)", systemImage: state.hasSecurityAlert ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
+                    .font(.headline)
+                    .foregroundStyle(state.hasSecurityAlert ? Theme.danger : Theme.ok)
+                Spacer()
+                if sec.totalAdvisoryCount > 0 {
+                    Text("\(sec.totalAdvisoryCount) \(sec.totalAdvisoryCount == 1 ? "CVE" : "CVEs")")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Theme.danger.opacity(0.18)))
+                        .foregroundStyle(Theme.danger)
+                } else if !sec.isEOL {
+                    Text("Clean")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Theme.ok.opacity(0.16)))
+                        .foregroundStyle(Theme.ok)
+                }
+            }
+
+            if sec.isEOL {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.badge.exclamationmark.fill")
+                        .foregroundStyle(Theme.danger)
+                    Text(sec.eolDate.map { "End-of-Life version (since \($0)). This runtime cycle no longer receives security patches." } ?? "End-of-Life version. This runtime cycle no longer receives security patches.")
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.danger.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+
+            if sec.advisories.isEmpty && !sec.isEOL {
+                Text("No known CVEs found for \(tool.name) \(state.installedVersion ?? "") via OSV.dev.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else if !sec.advisories.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(sec.advisories) { adv in
+                        HStack(alignment: .top, spacing: 10) {
+                            Text(adv.severity.label.uppercased())
+                                .font(.system(size: 9.5, weight: .bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(severityColor(adv.severity).opacity(0.18)))
+                                .foregroundStyle(severityColor(adv.severity))
+                                .frame(minWidth: 62)
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 6) {
+                                    Text(adv.id)
+                                        .font(.system(.callout, design: .monospaced, weight: .semibold))
+                                    if let fixed = adv.fixedVersion {
+                                        Text("Fixed in \(fixed)")
+                                            .font(.caption)
+                                            .foregroundStyle(Theme.ok)
+                                    }
+                                }
+                                Text(adv.summary)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+
+                            Spacer(minLength: 6)
+
+                            if let url = URL(string: adv.url) {
+                                Button {
+                                    NSWorkspace.shared.open(url)
+                                } label: {
+                                    Image(systemName: "arrow.up.right.square")
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Open advisory in browser")
+                            }
+                        }
+                        .padding(8)
+                        .background(Color(nsColor: .textBackgroundColor).opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+                if sec.totalAdvisoryCount > sec.advisories.count {
+                    Text("Showing top \(sec.advisories.count) of \(sec.totalAdvisoryCount) advisories.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func severityColor(_ severity: AdvisorySeverity) -> Color {
+        switch severity {
+        case .critical, .high: return Theme.danger
+        case .medium: return Theme.update
+        case .low, .unknown: return Theme.info
+        }
     }
 
     private func environmentDetails(tool: ToolItem, state: ToolRuntimeState) -> some View {
@@ -471,6 +587,7 @@ struct MainWindowView: View {
                     }
 
                     Toggle("macOS notifications when updates are available", isOn: $store.notificationsEnabled)
+                    Toggle("Check for CVEs & End-of-Life advisories (OSV.dev)", isOn: $store.securityChecksEnabled)
                 }
 
                 Section("Tool List") {

@@ -11,6 +11,8 @@ final class ToolStore {
     var isUpdatingAll: Bool = false
     /// Set by the menu bar popover to ask the dashboard window to open the auto-detect sheet.
     var pendingAutoDetect: Bool = false
+    /// Set by the menu bar popover to ask the dashboard window to open the uninstall confirmation sheet.
+    var pendingUninstallTool: ToolItem? = nil
     /// Number of tools added silently by first-launch detection (shown once in the popover).
     var firstRunDetectedCount: Int = 0
     var lastGlobalCheck: Date?
@@ -278,12 +280,18 @@ final class ToolStore {
             installedVersion: installedVersion,
             latestVersion: latestVersionValue
         )
+        let uninstallPlan = PresetCatalog.resolveUninstallPlan(
+            for: tool,
+            installHint: binaryInfo.hint,
+            binaryPath: binaryInfo.path
+        )
 
         var next = states[tool.id] ?? ToolRuntimeState()
         next.installedVersion = installedVersion
         next.binaryPath = binaryInfo.path
         next.installSourceHint = binaryInfo.hint
         next.suggestedUpdateCommand = suggestedCmd
+        next.uninstallPlan = uninstallPlan
         next.lastCheckedAt = Date()
 
         switch latestResult {
@@ -358,6 +366,60 @@ final class ToolStore {
             let pathNote = afterState.binaryPath.map { " (\($0))" } ?? ""
             afterState.updateLog += "\n⚠️ Active version is still \(before)\(pathNote). Another installation earlier in PATH may be shadowing it (check with: which -a \(ToolDetector.binaryName(of: tool.localCommand) ?? tool.name.lowercased()))."
             states[tool.id] = afterState
+        }
+    }
+
+    func runUninstall(for tool: ToolItem, command: String, removeFromListOnSuccess: Bool) async {
+        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        var working = state(for: tool)
+        working.isUpdating = true
+        working.lastUpdateSucceeded = nil
+        working.updateLog = "$ \(trimmed)\n"
+        states[tool.id] = working
+
+        let result = await ShellExecutor.shared.run(trimmed, timeout: 300) { chunk in
+            Task { @MainActor in
+                var st = self.states[tool.id] ?? ToolRuntimeState()
+                st.updateLog += chunk
+                self.states[tool.id] = st
+            }
+        }
+
+        var finished = states[tool.id] ?? ToolRuntimeState()
+        finished.isUpdating = false
+        finished.lastUpdateSucceeded = (result.exitCode == 0)
+        if result.exitCode != 0 {
+            finished.updateLog += "\n[Exit code: \(result.exitCode)]"
+        } else {
+            finished.updateLog += "\n[Uninstalled successfully]"
+        }
+        states[tool.id] = finished
+
+        ShellExecutor.shared.refreshPATH()
+        if result.exitCode == 0 && removeFromListOnSuccess {
+            deleteTool(tool)
+        } else {
+            await checkTool(tool)
+        }
+    }
+
+    func openInTerminal(_ command: String) {
+        let escaped = command
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let script = """
+        tell application "Terminal"
+            activate
+            do script "\(escaped)"
+        end tell
+        """
+        Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.arguments = ["-e", script]
+            try? process.run()
         }
     }
 

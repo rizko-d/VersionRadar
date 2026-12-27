@@ -11,6 +11,7 @@ struct MainWindowView: View {
     @State private var editorMode: ToolEditorSheet.Mode?
     @State private var showSettingsSheet = false
     @State private var showAutoDetect = false
+    @State private var uninstallTool: ToolItem?
     @State private var editableCommandDraft = ""
     @State private var copiedFeedback = false
 
@@ -88,11 +89,41 @@ struct MainWindowView: View {
         .sheet(isPresented: $showAutoDetect) {
             AutoDetectSheet(store: store)
         }
+        .sheet(item: $uninstallTool) { tool in
+            UninstallSheet(
+                tool: tool,
+                state: store.state(for: tool),
+                onRunInApp: { cmd, removeAfter in
+                    Task {
+                        await store.runUninstall(for: tool, command: cmd, removeFromListOnSuccess: removeAfter)
+                        if removeAfter && selectedToolID == tool.id {
+                            selectedToolID = store.tools.first?.id
+                        }
+                    }
+                },
+                onOpenInTerminal: { cmd in
+                    store.openInTerminal(cmd)
+                },
+                onRemoveFromListOnly: {
+                    store.deleteTool(tool)
+                    if selectedToolID == tool.id {
+                        selectedToolID = store.tools.first?.id
+                    }
+                },
+                onCopyCommand: { cmd in
+                    store.copyToClipboard(cmd)
+                }
+            )
+        }
         .onAppear {
             consumePendingAutoDetect()
+            consumePendingUninstall()
         }
         .onChange(of: store.pendingAutoDetect) { _, _ in
             consumePendingAutoDetect()
+        }
+        .onChange(of: store.pendingUninstallTool?.id) { _, _ in
+            consumePendingUninstall()
         }
         .sheet(isPresented: $showSettingsSheet) {
             settingsSheet
@@ -287,6 +318,17 @@ struct MainWindowView: View {
                     } label: {
                         Label("Release Notes", systemImage: "safari")
                     }
+                }
+
+                if state.installedVersion != nil {
+                    Button(role: .destructive) {
+                        uninstallTool = tool
+                    } label: {
+                        Label("Uninstall…", systemImage: "trash")
+                    }
+                    .tint(Theme.danger)
+                    .disabled(state.isUpdating)
+                    .help(state.uninstallPlan.isBlockedSystemBinary ? "Protected macOS system binary" : "Uninstall \(tool.name) from this Mac")
                 }
             }
         }
@@ -537,7 +579,7 @@ struct MainWindowView: View {
     private func updateLogCard(state: ToolRuntimeState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Update Output Log")
+                Text("Command Output Log")
                     .font(.headline)
                 Spacer()
                 if let ok = state.lastUpdateSucceeded {
@@ -637,6 +679,14 @@ struct MainWindowView: View {
         if store.pendingAutoDetect {
             store.pendingAutoDetect = false
             showAutoDetect = true
+        }
+    }
+
+    private func consumePendingUninstall() {
+        if let pending = store.pendingUninstallTool {
+            store.pendingUninstallTool = nil
+            selectedToolID = pending.id
+            uninstallTool = pending
         }
     }
 

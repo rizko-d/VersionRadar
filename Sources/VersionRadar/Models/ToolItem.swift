@@ -75,6 +75,7 @@ struct ToolItem: Identifiable, Codable, Equatable, Hashable {
     var sourceParam: String
     var sourceSecondaryParam: String
     var updateCommand: String
+    var uninstallCommand: String
     var releaseNotesURL: String
     var isEnabled: Bool
 
@@ -89,6 +90,7 @@ struct ToolItem: Identifiable, Codable, Equatable, Hashable {
         sourceParam: String = "",
         sourceSecondaryParam: String = "",
         updateCommand: String = "",
+        uninstallCommand: String = "",
         releaseNotesURL: String = "",
         isEnabled: Bool = true
     ) {
@@ -102,8 +104,26 @@ struct ToolItem: Identifiable, Codable, Equatable, Hashable {
         self.sourceParam = sourceParam
         self.sourceSecondaryParam = sourceSecondaryParam
         self.updateCommand = updateCommand
+        self.uninstallCommand = uninstallCommand
         self.releaseNotesURL = releaseNotesURL
         self.isEnabled = isEnabled
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        symbolName = try c.decodeIfPresent(String.self, forKey: .symbolName) ?? "terminal.fill"
+        category = try c.decodeIfPresent(String.self, forKey: .category) ?? "Tool"
+        localCommand = try c.decode(String.self, forKey: .localCommand)
+        localVersionRegex = try c.decodeIfPresent(String.self, forKey: .localVersionRegex) ?? ""
+        sourceKind = try c.decode(VersionSourceKind.self, forKey: .sourceKind)
+        sourceParam = try c.decodeIfPresent(String.self, forKey: .sourceParam) ?? ""
+        sourceSecondaryParam = try c.decodeIfPresent(String.self, forKey: .sourceSecondaryParam) ?? ""
+        updateCommand = try c.decodeIfPresent(String.self, forKey: .updateCommand) ?? ""
+        uninstallCommand = try c.decodeIfPresent(String.self, forKey: .uninstallCommand) ?? ""
+        releaseNotesURL = try c.decodeIfPresent(String.self, forKey: .releaseNotesURL) ?? ""
+        isEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
     }
 }
 
@@ -127,6 +147,17 @@ enum ToolCheckStatus: Equatable {
     }
 }
 
+struct UninstallPlan: Equatable, Sendable {
+    var command: String
+    var requiresTerminal: Bool
+    var isBlockedSystemBinary: Bool
+    var cautionNote: String?
+
+    var canRunInApp: Bool {
+        !command.isEmpty && !requiresTerminal && !isBlockedSystemBinary
+    }
+}
+
 struct ToolRuntimeState: Equatable {
     var status: ToolCheckStatus = .idle
     var installedVersion: String?
@@ -134,6 +165,7 @@ struct ToolRuntimeState: Equatable {
     var binaryPath: String?
     var installSourceHint: String?
     var suggestedUpdateCommand: String = ""
+    var uninstallPlan: UninstallPlan = UninstallPlan(command: "", requiresTerminal: false, isBlockedSystemBinary: false, cautionNote: nil)
     var lastCheckedAt: Date?
     var isUpdating: Bool = false
     var updateLog: String = ""

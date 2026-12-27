@@ -293,6 +293,10 @@ struct MenuBarPopoverView: View {
                                 hidden.isEnabled = false
                                 store.updateTool(hidden)
                                 showToast("\(tool.name) hidden")
+                            },
+                            onUninstall: {
+                                store.pendingUninstallTool = tool
+                                onOpenWindow(nil)
                             }
                         )
                     }

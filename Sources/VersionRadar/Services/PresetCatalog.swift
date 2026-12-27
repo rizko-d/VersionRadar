@@ -452,6 +452,174 @@ enum PresetCatalog {
         return ""
     }
 
+    static func resolveUninstallPlan(
+        for tool: ToolItem,
+        installHint: String?,
+        binaryPath: String?
+    ) -> UninstallPlan {
+        let configured = tool.uninstallCommand.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hint = installHint ?? ""
+        let lowerName = tool.name.lowercased()
+        let cellarFormula = homebrewFormulaName(from: binaryPath)
+
+        // System binaries under /usr/bin are protected by macOS SIP and must not be uninstalled.
+        if hint == "macOS System" || (binaryPath?.hasPrefix("/usr/bin/") == true) {
+            return UninstallPlan(
+                command: "",
+                requiresTerminal: false,
+                isBlockedSystemBinary: true,
+                cautionNote: "This binary is built into macOS (/usr/bin) and protected by System Integrity Protection (SIP). It cannot be uninstalled."
+            )
+        }
+
+        if !configured.isEmpty && configured.lowercased() != "auto" {
+            let needsTerminal = configured.contains("sudo ")
+            return UninstallPlan(
+                command: configured,
+                requiresTerminal: needsTerminal,
+                isBlockedSystemBinary: false,
+                cautionNote: needsTerminal ? "This command uses sudo and will open in Terminal so macOS can securely prompt for your password." : nil
+            )
+        }
+
+        // Homebrew itself uses an official interactive uninstall script
+        if lowerName == "homebrew" || binaryPath?.hasSuffix("/brew") == true {
+            return UninstallPlan(
+                command: #"/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/uninstall.sh)""#,
+                requiresTerminal: true,
+                isBlockedSystemBinary: false,
+                cautionNote: "Uninstalling Homebrew removes Homebrew and its managed packages. Because it requires confirmation and sudo, it runs in Terminal."
+            )
+        }
+
+        if lowerName == "pip" {
+            return UninstallPlan(
+                command: "",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: "pip is bundled with your Python installation. Uninstall Python or manage pip inside a virtual environment instead."
+            )
+        }
+
+        if lowerName == "npm" {
+            return UninstallPlan(
+                command: "",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: "npm is bundled with Node.js. Removing npm alone can break Node.js workflows — uninstall Node.js if you want to remove both."
+            )
+        }
+
+        // Homebrew Cask
+        if hint == "Homebrew Cask" || tool.sourceKind == .homebrewCask {
+            let token = !tool.sourceParam.isEmpty ? tool.sourceParam : tool.name.lowercased()
+            return UninstallPlan(
+                command: "brew uninstall --cask \(token)",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: "Some .pkg-based casks may request administrator privileges. If in-app uninstall fails, use Open in Terminal."
+            )
+        }
+
+        // Homebrew Formula (Cellar)
+        if hint == "Homebrew", let cellarFormula {
+            let isCore = lowerName.contains("node") || lowerName.hasPrefix("python") || lowerName == "git"
+            let note = isCore
+                ? "Core runtime/tool. Homebrew will safely refuse to uninstall if other installed formulae still depend on \(cellarFormula)."
+                : nil
+            return UninstallPlan(
+                command: "brew uninstall \(cellarFormula)",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: note
+            )
+        }
+
+        // npm global package
+        if hint == "npm global" || (tool.sourceKind == .npmRegistry && !tool.sourceParam.isEmpty) {
+            let pkg = !tool.sourceParam.isEmpty ? tool.sourceParam : tool.name
+            return UninstallPlan(
+                command: "npm uninstall -g \(pkg)",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: nil
+            )
+        }
+
+        // PyPI package (non-Homebrew)
+        if tool.sourceKind == .pypi, !tool.sourceParam.isEmpty {
+            return UninstallPlan(
+                command: "python3 -m pip uninstall -y \(tool.sourceParam)",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: nil
+            )
+        }
+
+        // Cargo / Rustup
+        if hint == "Cargo / Rustup" {
+            if lowerName.contains("rust") {
+                return UninstallPlan(
+                    command: "rustup self uninstall",
+                    requiresTerminal: true,
+                    isBlockedSystemBinary: false,
+                    cautionNote: "rustup self uninstall asks for interactive confirmation and will open in Terminal."
+                )
+            }
+            return UninstallPlan(
+                command: "cargo uninstall \(tool.name.lowercased())",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: nil
+            )
+        }
+
+        // Bun / Deno standalone installs
+        if hint == "Bun" {
+            return UninstallPlan(
+                command: "rm -rf ~/.bun",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: "Removes ~/.bun including globally installed Bun packages."
+            )
+        }
+        if hint == "Deno" {
+            return UninstallPlan(
+                command: "rm -rf ~/.deno",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: "Removes ~/.deno including cached Deno binaries."
+            )
+        }
+
+        // /usr/local/bin manual/pkg binary (typically owned by root -> requires sudo in Terminal)
+        if let binaryPath, binaryPath.hasPrefix("/usr/local/") {
+            return UninstallPlan(
+                command: "sudo rm -f \(ShellExecutor.shared.shellQuoted(binaryPath))",
+                requiresTerminal: true,
+                isBlockedSystemBinary: false,
+                cautionNote: "Installed under /usr/local, which typically requires administrator privileges. Runs in Terminal so macOS handles sudo safely."
+            )
+        }
+
+        // Homebrew fallback if formula matches
+        if tool.sourceKind == .homebrewFormula, !tool.sourceParam.isEmpty {
+            return UninstallPlan(
+                command: "brew uninstall \(tool.sourceParam)",
+                requiresTerminal: false,
+                isBlockedSystemBinary: false,
+                cautionNote: nil
+            )
+        }
+
+        return UninstallPlan(
+            command: "",
+            requiresTerminal: false,
+            isBlockedSystemBinary: false,
+            cautionNote: "No automatic uninstall command detected for this install location. You can enter a custom command below or remove it from VersionRadar's list."
+        )
+    }
+
     private static func majorMinor(_ version: String) -> String {
         let parts = SemVer.normalize(version).split(separator: ".")
         if parts.count >= 2 { return "\(parts[0]).\(parts[1])" }

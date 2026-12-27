@@ -9,6 +9,7 @@ struct ToolRowView: View {
     let onCopyCommand: (String) -> Void
     let onEdit: () -> Void
     let onHide: () -> Void
+    let onUninstall: () -> Void
 
     @State private var isHovering = false
     @State private var showLog = false
@@ -183,6 +184,11 @@ struct ToolRowView: View {
             }
             Button(action: onHide) {
                 Label("Hide from list", systemImage: "eye.slash")
+            }
+            if state.installedVersion != nil && !state.uninstallPlan.isBlockedSystemBinary {
+                Button(role: .destructive, action: onUninstall) {
+                    Label("Uninstall from Mac…", systemImage: "trash")
+                }
             }
         } label: {
             Image(systemName: "ellipsis")

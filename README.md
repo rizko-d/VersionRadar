@@ -26,6 +26,11 @@ A lightweight, native **macOS menu bar app** built with **SwiftUI** to automatic
   <img src="docs/screenshot-dashboard.png" alt="VersionRadar Full Dashboard Window" width="820" />
 </p>
 
+### Safe Uninstall Confirmation (In-App & Terminal Fallback)
+<p align="center">
+  <img src="docs/screenshot-uninstall.png" alt="VersionRadar Uninstall Confirmation Dialog" width="560" />
+</p>
+
 ### Auto-Detect Installed Tools
 <p align="center">
   <img src="docs/screenshot-autodetect.png" alt="VersionRadar Auto-Detect Tools Sheet" width="600" />
@@ -46,6 +51,10 @@ Keeping local runtimes and package managers up to date on macOS usually means ru
   - Smartly detects where each binary is installed (`Homebrew`, `nvm`, `fnm`, `Volta`, `pyenv`, `mise`, `npm global`, `~/.local/bin`, or macOS System) and picks the right update command.
   - Supports **Update** per tool or **Update All** sequentially so package manager locks don't collide.
   - Detects `PATH` shadowing if an update finishes without changing the active binary version.
+- **Safe Uninstall with Terminal Fallback**:
+  - Automatically detects the right uninstall command for Homebrew Formulae/Casks, global `npm` packages, PyPI, Cargo, Bun, and Deno — with an explicit confirmation dialog and live output log.
+  - Commands requiring `sudo` or interactive confirmation (e.g. `/usr/local/bin` or Homebrew itself) safely open in **Terminal** instead of asking for passwords in-app.
+  - Protects macOS system binaries (`/usr/bin`, SIP) from accidental removal and clearly separates **Remove from List Only** vs **Uninstall Now**.
 - **Add Any Custom Tool**: Configure your own local version command (with optional regex), update command, and online version source:
   - Node.js Official (LTS / Current)
   - npm Registry
@@ -120,6 +129,7 @@ VersionRadar/
 │       ├── ToolRowView.swift
 │       ├── MainWindowView.swift
 │       ├── ToolEditorSheet.swift
+│       ├── UninstallSheet.swift
 │       └── AutoDetectSheet.swift
 └── Tests/
     ├── VerifyCore.swift          # SemVer & default tools verification

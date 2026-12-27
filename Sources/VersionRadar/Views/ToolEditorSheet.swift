@@ -30,6 +30,7 @@ struct ToolEditorSheet: View {
     @State private var sourceParam: String = ""
     @State private var sourceSecondaryParam: String = ""
     @State private var updateCommand: String = ""
+    @State private var uninstallCommand: String = ""
     @State private var releaseNotesURL: String = ""
     @State private var isEnabled: Bool = true
 
@@ -69,6 +70,7 @@ struct ToolEditorSheet: View {
             _sourceParam = State(initialValue: tool.sourceParam)
             _sourceSecondaryParam = State(initialValue: tool.sourceSecondaryParam)
             _updateCommand = State(initialValue: tool.updateCommand)
+            _uninstallCommand = State(initialValue: tool.uninstallCommand)
             _releaseNotesURL = State(initialValue: tool.releaseNotesURL)
             _isEnabled = State(initialValue: tool.isEnabled)
         }
@@ -274,8 +276,9 @@ struct ToolEditorSheet: View {
                 }
             }
 
-            Section("Update Command & Reference") {
+            Section("Update / Uninstall Commands & Reference") {
                 TextField("Update command (e.g. brew upgrade git, or 'auto')", text: $updateCommand)
+                TextField("Uninstall command (optional, leave blank for auto)", text: $uninstallCommand)
                 TextField("Release Notes URL (optional)", text: $releaseNotesURL)
             }
         }
@@ -332,6 +335,7 @@ struct ToolEditorSheet: View {
             sourceParam: sourceParam.trimmingCharacters(in: .whitespacesAndNewlines),
             sourceSecondaryParam: sourceSecondaryParam.trimmingCharacters(in: .whitespacesAndNewlines),
             updateCommand: updateCommand.trimmingCharacters(in: .whitespacesAndNewlines),
+            uninstallCommand: uninstallCommand.trimmingCharacters(in: .whitespacesAndNewlines),
             releaseNotesURL: releaseNotesURL.trimmingCharacters(in: .whitespacesAndNewlines),
             isEnabled: isEnabled
         )

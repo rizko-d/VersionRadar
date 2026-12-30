@@ -14,12 +14,15 @@ struct MainWindowView: View {
     @State private var uninstallTool: ToolItem?
     @State private var editableCommandDraft = ""
     @State private var copiedFeedback = false
+    @State private var isReleaseNotesExpanded = true
+    @State private var launchAtLogin = LaunchAtLoginManager.shared.isEnabled
+    @State private var launchAtLoginError: String?
 
     enum WindowFilter: String, CaseIterable, Identifiable {
         case all = "All"
         case updates = "Updates"
+        case security = "Security"
         case upToDate = "Up to Date"
-        case missing = "Not Installed"
 
         var id: String { rawValue }
     }
@@ -27,11 +30,11 @@ struct MainWindowView: View {
     var body: some View {
         NavigationSplitView {
             sidebarContent
-                .navigationSplitViewColumnWidth(min: 310, ideal: 350, max: 430)
+                .navigationSplitViewColumnWidth(min: 310, ideal: 345, max: 420)
         } detail: {
             detailContent
         }
-        .frame(minWidth: 840, minHeight: 540)
+        .frame(minWidth: 880, minHeight: 560)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -59,6 +62,8 @@ struct MainWindowView: View {
                 }
 
                 Button {
+                    launchAtLogin = LaunchAtLoginManager.shared.isEnabled
+                    launchAtLoginError = nil
                     showSettingsSheet = true
                 } label: {
                     Label("Settings", systemImage: "gearshape")
@@ -115,9 +120,20 @@ struct MainWindowView: View {
                 }
             )
         }
+        .sheet(isPresented: $showSettingsSheet) {
+            settingsSheet
+        }
         .onAppear {
             consumePendingAutoDetect()
             consumePendingUninstall()
+            consumePendingEditor()
+            if selectedToolID == nil {
+                selectedToolID = store.sortedTools(from: store.tools).first?.id
+            }
+            if let tool = selectedTool {
+                editableCommandDraft = store.state(for: tool).suggestedUpdateCommand
+                Task { await store.loadReleaseNotes(for: tool) }
+            }
         }
         .onChange(of: store.pendingAutoDetect) { _, _ in
             consumePendingAutoDetect()
@@ -125,132 +141,219 @@ struct MainWindowView: View {
         .onChange(of: store.pendingUninstallTool?.id) { _, _ in
             consumePendingUninstall()
         }
-        .sheet(isPresented: $showSettingsSheet) {
-            settingsSheet
-        }
-        .onAppear {
-            consumePendingEditor()
-            if selectedToolID == nil {
-                selectedToolID = store.sortedTools(from: store.tools).first?.id
-            }
-        }
         .onChange(of: pendingEditorMode?.id) { _, _ in
             consumePendingEditor()
         }
         .onChange(of: selectedToolID) { _, newID in
             if let newID, let tool = store.tools.first(where: { $0.id == newID }) {
                 editableCommandDraft = store.state(for: tool).suggestedUpdateCommand
+                Task { await store.loadReleaseNotes(for: tool) }
             }
         }
     }
 
+    // MARK: - Sidebar
+
     private var sidebarContent: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 8) {
+            VStack(spacing: 10) {
+                sidebarSummaryBanner
+
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    TextField("Search by name or category...", text: $searchText)
+                    TextField("Search tools…", text: $searchText)
                         .textFieldStyle(.plain)
-                }
-                .padding(7)
-                .background(Color(nsColor: .controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                Picker("", selection: $statusFilter) {
-                    ForEach(WindowFilter.allCases) { f in
-                        Text(f.rawValue).tag(f)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
-            .padding(10)
-
-            Divider()
-
-            ScrollView {
-                LazyVStack(spacing: 4) {
-                    ForEach(filteredTools) { tool in
-                        let st = store.state(for: tool)
-                        let isSelected = (selectedToolID == tool.id)
+                        .font(.system(size: 12.5))
+                    if !searchText.isEmpty {
                         Button {
-                            selectedToolID = tool.id
+                            searchText = ""
                         } label: {
-                            HStack(spacing: 10) {
-                                ToolIconBadge(symbol: tool.symbolName, color: statusColor(st.status), size: 28)
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
-                                        Text(tool.name)
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(.primary)
-                                            .opacity(tool.isEnabled ? 1 : 0.5)
-                                        if !tool.isEnabled {
-                                            Text("Disabled")
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-
-                                    Text(sidebarSubtitle(for: tool, state: st))
-                                        .font(.system(size: 11, design: .monospaced))
-                                        .foregroundStyle(st.status == .updateAvailable ? Theme.update : Color.secondary)
-                                        .lineLimit(1)
-                                }
-
-                                Spacer()
-
-                                if st.status == .checking || st.isUpdating {
-                                    ProgressView().controlSize(.small)
-                                } else if st.hasSecurityAlert {
-                                    Image(systemName: "exclamationmark.shield.fill")
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(Theme.danger)
-                                } else if st.status == .updateAvailable {
-                                    Circle()
-                                        .fill(Theme.update)
-                                        .frame(width: 8, height: 8)
-                                }
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(isSelected ? Theme.info.opacity(0.18) : Color.clear)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(isSelected ? Theme.info.opacity(0.4) : Color.clear, lineWidth: 1)
-                            )
-                            .contentShape(Rectangle())
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(8)
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(0.06))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                )
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(visibleWindowFilters) { f in
+                            FilterChip(
+                                title: f.rawValue,
+                                count: filterCount(for: f),
+                                isSelected: statusFilter == f,
+                                badgeColor: f == .security ? Theme.danger : (f == .updates ? Theme.update : .secondary)
+                            ) {
+                                withAnimation(.easeOut(duration: 0.15)) { statusFilter = f }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(12)
+
+            Divider().opacity(0.6)
+
+            ScrollView {
+                LazyVStack(spacing: 5) {
+                    ForEach(filteredTools) { tool in
+                        sidebarRow(tool)
+                    }
+                }
+                .padding(10)
             }
         }
     }
+
+    private var sidebarSummaryBanner: some View {
+        let updates = store.updateAvailableCount
+        let alerts = store.securityAlertCount
+        let tint: Color = alerts > 0 ? Theme.danger : (updates > 0 ? Theme.update : Theme.ok)
+
+        return HStack(spacing: 10) {
+            AppGlyph(size: 30)
+
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text("VersionRadar")
+                        .font(.system(size: 13.5, weight: .bold))
+                    SourceChip(text: "v\(appVersion)")
+                }
+                Text(alerts > 0 ? "\(alerts) security \(alerts == 1 ? "alert" : "alerts")" : (updates > 0 ? "\(updates) \(updates == 1 ? "update" : "updates") available" : "All tools up to date"))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(tint)
+            }
+
+            Spacer(minLength: 4)
+
+            if updates > 0 {
+                Button {
+                    Task { await store.updateAll() }
+                } label: {
+                    if store.isUpdatingAll {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Text("Update All")
+                    }
+                }
+                .buttonStyle(PillButtonStyle(fill: Theme.update, fontSize: 11))
+                .disabled(store.isUpdatingAll)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(tint.opacity(0.10))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(tint.opacity(0.20), lineWidth: 1)
+        )
+    }
+
+    private func sidebarRow(_ tool: ToolItem) -> some View {
+        let st = store.state(for: tool)
+        let isSelected = (selectedToolID == tool.id)
+
+        return Button {
+            selectedToolID = tool.id
+        } label: {
+            HStack(spacing: 10) {
+                ToolIconBadge(symbol: tool.symbolName, color: statusColor(st.status), size: 30)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(tool.name)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .opacity(tool.isEnabled ? 1 : 0.5)
+                        if !tool.isEnabled {
+                            SourceChip(text: "Disabled")
+                        } else if st.status == .skipped {
+                            SourceChip(text: "Skipped")
+                        }
+                    }
+
+                    Text(sidebarSubtitle(for: tool, state: st))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(st.status == .updateAvailable ? Theme.update : Color.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                if st.status == .checking || st.isUpdating {
+                    ProgressView().controlSize(.small)
+                } else if st.hasSecurityAlert {
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.danger)
+                } else if st.status == .updateAvailable {
+                    Circle()
+                        .fill(Theme.update)
+                        .frame(width: 8, height: 8)
+                } else if st.status == .upToDate {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.ok.opacity(0.85))
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(isSelected ? Theme.info.opacity(0.16) : Color.primary.opacity(0.03))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(isSelected ? Theme.info.opacity(0.42) : Color.primary.opacity(0.05), lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Detail Pane
 
     @ViewBuilder
     private var detailContent: some View {
         if let tool = selectedTool {
             let st = store.state(for: tool)
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     detailHeader(tool: tool, state: st)
                     versionCards(tool: tool, state: st)
+
                     if st.security.scanned || st.hasSecurityAlert {
                         securityAdvisoriesCard(tool: tool, state: st)
                     }
-                    environmentDetails(tool: tool, state: st)
+
                     updateCommandCard(tool: tool, state: st)
 
                     if !st.updateLog.isEmpty {
                         updateLogCard(state: st)
                     }
+
+                    if ReleaseNotesService.shared.githubRepo(for: tool) != nil || !tool.releaseNotesURL.isEmpty {
+                        releaseNotesCard(tool: tool, state: st)
+                    }
+
+                    environmentDetails(tool: tool, state: st)
                 }
-                .padding(22)
+                .padding(20)
             }
             .onAppear {
                 editableCommandDraft = st.suggestedUpdateCommand
@@ -264,61 +367,43 @@ struct MainWindowView: View {
             ContentUnavailableView(
                 "Select a Tool",
                 systemImage: "arrow.triangle.2.circlepath.circle",
-                description: Text("Select a tool on the left to view version details, update commands, and logs.")
+                description: Text("Select a tool on the left to inspect versions, release notes, security advisories, and update commands.")
             )
         }
     }
 
     private func detailHeader(tool: ToolItem, state: ToolRuntimeState) -> some View {
         HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(statusColor(state.status).opacity(0.15))
-                    .frame(width: 48, height: 48)
-                Image(systemName: tool.symbolName)
-                    .font(.title2)
-                    .foregroundStyle(statusColor(state.status))
-            }
+            ToolIconBadge(symbol: tool.symbolName, color: statusColor(state.status), size: 46)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(tool.name)
-                        .font(.title2.bold())
-                    Text(tool.category)
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.14))
-                        .clipShape(Capsule())
+                        .font(.system(size: 20, weight: .bold))
+                    SourceChip(text: tool.category)
+                    if let hint = state.installSourceHint {
+                        SourceChip(text: hint)
+                    }
                 }
-                Text(tool.sourceKind.displayName + (tool.sourceParam.isEmpty ? "" : " • \(tool.sourceParam)"))
-                    .font(.subheadline)
+                Text(tool.sourceKind.displayName + (tool.sourceParam.isEmpty ? "" : " · \(tool.sourceParam)"))
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
 
             HStack(spacing: 8) {
-                Button {
+                HoverIconButton(systemName: "arrow.clockwise", help: "Check again", isBusy: state.status == .checking) {
                     Task { await store.checkTool(tool) }
-                } label: {
-                    Label("Check", systemImage: "arrow.clockwise")
                 }
-                .disabled(state.status == .checking)
 
                 Button {
                     editorMode = .edit(tool)
                 } label: {
-                    Label("Edit", systemImage: "pencil")
+                    Label("Edit", systemImage: "slider.horizontal.3")
                 }
-
-                if let url = URL(string: tool.releaseNotesURL), !tool.releaseNotesURL.isEmpty {
-                    Button {
-                        NSWorkspace.shared.open(url)
-                    } label: {
-                        Label("Release Notes", systemImage: "safari")
-                    }
-                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
 
                 if state.installedVersion != nil {
                     Button(role: .destructive) {
@@ -326,29 +411,32 @@ struct MainWindowView: View {
                     } label: {
                         Label("Uninstall…", systemImage: "trash")
                     }
+                    .buttonStyle(.bordered)
                     .tint(Theme.danger)
                     .disabled(state.isUpdating)
                     .help(state.uninstallPlan.isBlockedSystemBinary ? "Protected macOS system binary" : "Uninstall \(tool.name) from this Mac")
                 }
             }
         }
+        .padding(16)
+        .background(cardSurface)
     }
 
     private func versionCards(tool: ToolItem, state: ToolRuntimeState) -> some View {
         HStack(spacing: 12) {
-            versionCard(
+            metricCard(
                 title: "Installed Version",
-                value: state.installedVersion ?? (state.status == .checking ? "Checking..." : "Not found"),
+                value: state.installedVersion ?? (state.status == .checking ? "Checking…" : "Not found"),
                 accent: state.installedVersion == nil ? .secondary : .primary
             )
 
-            versionCard(
+            metricCard(
                 title: "Latest Version",
-                value: state.latestVersion ?? (state.status == .checking ? "Checking..." : "-"),
-                accent: state.status == .updateAvailable ? Theme.update : Theme.ok
+                value: state.latestVersion ?? (state.status == .checking ? "Checking…" : "—"),
+                accent: state.status == .updateAvailable ? Theme.update : (state.status == .skipped ? Theme.info : Theme.ok)
             )
 
-            versionCard(
+            metricCard(
                 title: "Status",
                 value: statusLabel(state.status),
                 accent: statusColor(state.status)
@@ -356,21 +444,20 @@ struct MainWindowView: View {
         }
     }
 
-    private func versionCard(title: String, value: String, accent: Color) -> some View {
+    private func metricCard(title: String, value: String, accent: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.caption)
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(.title3, design: .monospaced, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold, design: .monospaced))
                 .foregroundStyle(accent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .background(cardSurface)
     }
 
     private func securityAdvisoriesCard(tool: ToolItem, state: ToolRuntimeState) -> some View {
@@ -378,21 +465,21 @@ struct MainWindowView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label("Security Advisories (CVE & EOL)", systemImage: state.hasSecurityAlert ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
-                    .font(.headline)
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(state.hasSecurityAlert ? Theme.danger : Theme.ok)
                 Spacer()
                 if sec.totalAdvisoryCount > 0 {
                     Text("\(sec.totalAdvisoryCount) \(sec.totalAdvisoryCount == 1 ? "CVE" : "CVEs")")
-                        .font(.caption.bold())
+                        .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 2.5)
                         .background(Capsule().fill(Theme.danger.opacity(0.18)))
                         .foregroundStyle(Theme.danger)
                 } else if !sec.isEOL {
                     Text("Clean")
-                        .font(.caption.bold())
+                        .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 2.5)
                         .background(Capsule().fill(Theme.ok.opacity(0.16)))
                         .foregroundStyle(Theme.ok)
                 }
@@ -409,12 +496,12 @@ struct MainWindowView: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.danger.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
             if sec.advisories.isEmpty && !sec.isEOL {
                 Text("No known CVEs found for \(tool.name) \(state.installedVersion ?? "") via OSV.dev.")
-                    .font(.callout)
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
             } else if !sec.advisories.isEmpty {
                 VStack(spacing: 6) {
@@ -431,15 +518,15 @@ struct MainWindowView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(adv.id)
-                                        .font(.system(.callout, design: .monospaced, weight: .semibold))
+                                        .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
                                     if let fixed = adv.fixedVersion {
                                         Text("Fixed in \(fixed)")
-                                            .font(.caption)
+                                            .font(.system(size: 11, weight: .medium))
                                             .foregroundStyle(Theme.ok)
                                     }
                                 }
                                 Text(adv.summary)
-                                    .font(.caption)
+                                    .font(.system(size: 11.5))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
                             }
@@ -456,9 +543,9 @@ struct MainWindowView: View {
                                 .help("Open advisory in browser")
                             }
                         }
-                        .padding(8)
-                        .background(Color(nsColor: .textBackgroundColor).opacity(0.55))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .padding(9)
+                        .background(Color.primary.opacity(0.04))
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                 }
                 if sec.totalAdvisoryCount > sec.advisories.count {
@@ -468,51 +555,9 @@ struct MainWindowView: View {
                 }
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func severityColor(_ severity: AdvisorySeverity) -> Color {
-        switch severity {
-        case .critical, .high: return Theme.danger
-        case .medium: return Theme.update
-        case .low, .unknown: return Theme.info
-        }
-    }
-
-    private func environmentDetails(tool: ToolItem, state: ToolRuntimeState) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Local Environment")
-                .font(.headline)
-
-            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
-                GridRow {
-                    Text("Local Command").foregroundStyle(.secondary)
-                    Text(tool.localCommand).font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                }
-                GridRow {
-                    Text("Binary Path").foregroundStyle(.secondary)
-                    Text(state.binaryPath ?? "Not found in PATH").font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                }
-                GridRow {
-                    Text("Install Source").foregroundStyle(.secondary)
-                    Text(state.installSourceHint ?? "-").font(.body)
-                }
-                if let checked = state.lastCheckedAt {
-                    GridRow {
-                        Text("Last Checked").foregroundStyle(.secondary)
-                        Text(checked.formatted(date: .abbreviated, time: .shortened))
-                    }
-                }
-            }
-            .font(.callout)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .background(cardSurface)
     }
 
     private func updateCommandCard(tool: ToolItem, state: ToolRuntimeState) -> some View {
@@ -520,10 +565,10 @@ struct MainWindowView: View {
             ? state.suggestedUpdateCommand
             : editableCommandDraft
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Update Command")
-                    .font(.headline)
+                Label("Update & Version Controls", systemImage: "arrow.down.circle")
+                    .font(.system(size: 14, weight: .semibold))
                 Spacer()
                 if state.suggestedUpdateCommand != editableCommandDraft && !state.suggestedUpdateCommand.isEmpty {
                     Button("Reset Suggested") {
@@ -531,14 +576,14 @@ struct MainWindowView: View {
                     }
                     .buttonStyle(.plain)
                     .font(.caption)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.info)
                 }
             }
 
             HStack(spacing: 8) {
-                TextField("Enter update command...", text: $editableCommandDraft)
+                TextField("Enter update command…", text: $editableCommandDraft)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(.body, design: .monospaced))
+                    .font(.system(size: 12.5, design: .monospaced))
 
                 Button {
                     store.copyToClipboard(effectiveCmd)
@@ -552,35 +597,206 @@ struct MainWindowView: View {
                 .disabled(effectiveCmd.isEmpty)
 
                 Button {
+                    store.openInTerminal(effectiveCmd)
+                } label: {
+                    Label("Terminal", systemImage: "terminal")
+                }
+                .disabled(effectiveCmd.isEmpty)
+                .help("Run interactively in \(store.preferredTerminal.displayName) (ideal for sudo or prompts)")
+
+                Button {
                     Task {
                         await store.runUpdate(for: tool, customCommand: effectiveCmd)
                     }
                 } label: {
                     if state.isUpdating {
-                        ProgressView().controlSize(.small)
+                        HStack(spacing: 5) {
+                            ProgressView().controlSize(.mini)
+                            Text("Updating…")
+                        }
                     } else {
-                        Label("Update Now", systemImage: "arrow.down.circle.fill")
+                        Label("Update Now", systemImage: "arrow.down.to.line")
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(state.status == .updateAvailable ? Theme.update : Theme.info)
+                .buttonStyle(
+                    PillButtonStyle(
+                        fill: state.status == .updateAvailable ? Theme.update : Theme.info,
+                        foreground: state.status == .updateAvailable ? Theme.onPill : .white,
+                        fontSize: 12
+                    )
+                )
                 .disabled(effectiveCmd.isEmpty || state.isUpdating)
             }
 
-            Text("Tip: Commands run via zsh with your login PATH (/opt/homebrew, ~/.local/bin, nvm, pyenv, etc.).")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            // Skip / Mute controls bar
+            Divider().opacity(0.5)
+
+            HStack(spacing: 12) {
+                Toggle(
+                    "Defer major updates",
+                    isOn: Binding(
+                        get: { tool.ignoreMajorUpdates },
+                        set: { store.setIgnoreMajorUpdates($0, for: tool) }
+                    )
+                )
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .font(.system(size: 12))
+
+                Spacer()
+
+                if let skipped = tool.skippedVersion, !skipped.isEmpty {
+                    HStack(spacing: 6) {
+                        Label("Skipped v\(skipped)", systemImage: "bell.slash.fill")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Theme.info)
+                        Button("Clear Skip") {
+                            store.clearSkippedVersion(for: tool)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                } else if state.status == .updateAvailable, let latest = state.latestVersion {
+                    Button {
+                        store.skipVersion(latest, for: tool)
+                    } label: {
+                        Label("Skip v\(latest)", systemImage: "bell.slash")
+                            .font(.system(size: 11.5))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Mute update alerts for v\(latest) until a newer release comes out")
+                }
+            }
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .padding(16)
+        .background(cardSurface)
+    }
+
+    private func releaseNotesCard(tool: ToolItem, state: ToolRuntimeState) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        isReleaseNotesExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: isReleaseNotesExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.secondary)
+                        Label("Release Notes", systemImage: "doc.text.magnifyingglass")
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                }
+                .buttonStyle(.plain)
+
+                if let entry = state.releaseNotes {
+                    SourceChip(text: entry.tagName)
+                    if let published = entry.publishedAt {
+                        Text(published.formatted(date: .abbreviated, time: .omitted))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer()
+
+                if ReleaseNotesService.shared.githubRepo(for: tool) != nil {
+                    HoverIconButton(systemName: "arrow.clockwise", help: "Reload changelog", isBusy: state.isLoadingReleaseNotes) {
+                        Task { await store.loadReleaseNotes(for: tool, force: true) }
+                    }
+                }
+
+                let linkString = state.releaseNotes?.htmlURL ?? tool.releaseNotesURL
+                if let url = URL(string: linkString), !linkString.isEmpty {
+                    Button {
+                        NSWorkspace.shared.open(url)
+                    } label: {
+                        Label("Open Website", systemImage: "safari")
+                            .font(.system(size: 11.5))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+
+            if isReleaseNotesExpanded {
+                if state.isLoadingReleaseNotes {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Fetching latest release changelog from GitHub…")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 6)
+                } else if let entry = state.releaseNotes {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if entry.title != entry.tagName {
+                            Text(entry.title)
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        ScrollView {
+                            Text(entry.body)
+                                .font(.system(size: 12, design: .default))
+                                .foregroundStyle(.primary.opacity(0.9))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(minHeight: 80, maxHeight: 200)
+                        .padding(10)
+                        .background(Color.black.opacity(0.18))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                } else if let err = state.releaseNotesError {
+                    Text(err)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardSurface)
+    }
+
+    private func environmentDetails(tool: ToolItem, state: ToolRuntimeState) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Local Environment", systemImage: "desktopcomputer")
+                .font(.system(size: 14, weight: .semibold))
+
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                GridRow {
+                    Text("Local Command").foregroundStyle(.secondary)
+                    Text(tool.localCommand).font(.system(size: 12.5, design: .monospaced)).textSelection(.enabled)
+                }
+                GridRow {
+                    Text("Binary Path").foregroundStyle(.secondary)
+                    Text(state.binaryPath ?? "Not found in PATH").font(.system(size: 12.5, design: .monospaced)).textSelection(.enabled)
+                }
+                GridRow {
+                    Text("Install Source").foregroundStyle(.secondary)
+                    Text(state.installSourceHint ?? "—").font(.system(size: 12.5))
+                }
+                if let checked = state.lastCheckedAt {
+                    GridRow {
+                        Text("Last Checked").foregroundStyle(.secondary)
+                        Text(checked.formatted(date: .abbreviated, time: .shortened)).font(.system(size: 12.5))
+                    }
+                }
+            }
+            .font(.system(size: 12.5))
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardSurface)
     }
 
     private func updateLogCard(state: ToolRuntimeState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Command Output Log")
-                    .font(.headline)
+                Label("Command Output Log", systemImage: "terminal")
+                    .font(.system(size: 14, weight: .semibold))
                 Spacer()
                 if let ok = state.lastUpdateSucceeded {
                     Label(ok ? "Succeeded" : "Failed", systemImage: ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
@@ -591,26 +807,28 @@ struct MainWindowView: View {
 
             ScrollView {
                 Text(state.updateLog)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: 11.5, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
             }
-            .frame(minHeight: 140, maxHeight: 240)
-            .background(Color(nsColor: .textBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .frame(minHeight: 120, maxHeight: 220)
+            .background(Color.black.opacity(0.22))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .padding(16)
+        .background(cardSurface)
     }
+
+    // MARK: - Settings Sheet
 
     private var settingsSheet: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
+                AppGlyph(size: 26)
                 Text("VersionRadar Settings")
                     .font(.headline)
-                SourceChip(text: "v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")")
+                SourceChip(text: "v\(appVersion)")
                 Spacer()
                 Button("Done") { showSettingsSheet = false }
                     .keyboardShortcut(.defaultAction)
@@ -620,7 +838,27 @@ struct MainWindowView: View {
             Divider()
 
             Form {
-                Section("Automatic Checks") {
+                Section("Startup & Terminal") {
+                    Toggle("Launch VersionRadar at login", isOn: $launchAtLogin)
+                        .onChange(of: launchAtLogin) { _, newValue in
+                            let err = LaunchAtLoginManager.shared.setEnabled(newValue)
+                            launchAtLoginError = err
+                            if err != nil {
+                                launchAtLogin = LaunchAtLoginManager.shared.isEnabled
+                            }
+                        }
+
+                    Text(launchAtLoginError ?? LaunchAtLoginManager.shared.statusNote)
+                        .font(.caption)
+                        .foregroundStyle(launchAtLoginError != nil ? Theme.danger : .secondary)
+
+                    Picker("Preferred Terminal", selection: $store.preferredTerminal) {
+                        Text("Terminal.app").tag(PreferredTerminal.terminal)
+                        Text(PreferredTerminal.isITermInstalled ? "iTerm2" : "iTerm2 (not installed)").tag(PreferredTerminal.iterm)
+                    }
+                }
+
+                Section("Automatic Checks & Security") {
                     Picker("Background Check Interval", selection: $store.checkIntervalMinutes) {
                         Text("Manual only").tag(0)
                         Text("Every 1 hour").tag(60)
@@ -650,11 +888,42 @@ struct MainWindowView: View {
             }
             .formStyle(.grouped)
         }
-        .frame(width: 440, height: 320)
+        .frame(width: 480, height: 430)
+    }
+
+    // MARK: - Helpers
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
+    }
+
+    private var cardSurface: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(Color.primary.opacity(0.04))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+            )
     }
 
     private var selectedTool: ToolItem? {
         store.tools.first { $0.id == selectedToolID }
+    }
+
+    private var visibleWindowFilters: [WindowFilter] {
+        if store.securityAlertCount > 0 {
+            return [.all, .updates, .security, .upToDate]
+        }
+        return [.all, .updates, .upToDate]
+    }
+
+    private func filterCount(for filter: WindowFilter) -> Int {
+        switch filter {
+        case .all: return store.tools.count
+        case .updates: return store.updateAvailableCount
+        case .security: return store.securityAlertCount
+        case .upToDate: return store.upToDateCount
+        }
     }
 
     private var filteredTools: [ToolItem] {
@@ -669,8 +938,8 @@ struct MainWindowView: View {
             switch statusFilter {
             case .all: return true
             case .updates: return st.status == .updateAvailable
-            case .upToDate: return st.status == .upToDate
-            case .missing: return st.status == .notInstalled
+            case .security: return st.hasSecurityAlert
+            case .upToDate: return st.status == .upToDate || st.status == .skipped
             }
         }
     }
@@ -699,9 +968,10 @@ struct MainWindowView: View {
 
     private func sidebarSubtitle(for tool: ToolItem, state: ToolRuntimeState) -> String {
         switch state.status {
-        case .checking: return "Checking..."
+        case .checking: return "Checking…"
         case .updateAvailable: return "\(state.installedVersion ?? "?") → \(state.latestVersion ?? "?")"
-        case .upToDate: return "\(state.installedVersion ?? "?") (Up to date)"
+        case .skipped: return "\(state.installedVersion ?? "?") (Skipped \(state.latestVersion ?? ""))"
+        case .upToDate: return "\(state.installedVersion ?? "?") · Up to date"
         case .notInstalled: return "Not installed"
         case .error(let msg): return "Error: \(msg)"
         case .idle: return tool.localCommand
@@ -711,9 +981,10 @@ struct MainWindowView: View {
     private func statusLabel(_ status: ToolCheckStatus) -> String {
         switch status {
         case .idle: return "Ready"
-        case .checking: return "Checking..."
+        case .checking: return "Checking…"
         case .upToDate: return "Up to Date"
         case .updateAvailable: return "Update Available"
+        case .skipped: return "Skipped"
         case .notInstalled: return "Not Installed"
         case .error: return "Check Failed"
         }
@@ -723,9 +994,18 @@ struct MainWindowView: View {
         switch status {
         case .updateAvailable: return Theme.update
         case .upToDate: return Theme.ok
+        case .skipped: return Theme.info
         case .error: return Theme.danger
         case .notInstalled: return .secondary
-        case .checking, .idle: return .accentColor
+        case .checking, .idle: return Theme.info
+        }
+    }
+
+    private func severityColor(_ severity: AdvisorySeverity) -> Color {
+        switch severity {
+        case .critical, .high: return Theme.danger
+        case .medium: return Theme.update
+        case .low, .unknown: return Theme.info
         }
     }
 }

@@ -39,12 +39,19 @@ final class ToolStore {
         }
     }
 
+    var preferredTerminal: PreferredTerminal {
+        didSet {
+            UserDefaults.standard.set(preferredTerminal.rawValue, forKey: Self.terminalKey)
+        }
+    }
+
     private var timerTask: Task<Void, Never>?
     private var previousNotifiedVersions: [UUID: String] = [:]
 
     private static let intervalKey = "VersionRadar.checkIntervalMinutes"
     private static let notifyKey = "VersionRadar.notificationsEnabled"
     private static let securityKey = "VersionRadar.securityChecksEnabled"
+    private static let terminalKey = "VersionRadar.preferredTerminal"
 
     private var storageURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -69,6 +76,13 @@ final class ToolStore {
             self.securityChecksEnabled = UserDefaults.standard.bool(forKey: Self.securityKey)
         }
 
+        if let rawTerminal = UserDefaults.standard.string(forKey: Self.terminalKey),
+           let parsed = PreferredTerminal(rawValue: rawTerminal) {
+            self.preferredTerminal = parsed
+        } else {
+            self.preferredTerminal = PreferredTerminal.isITermInstalled ? .iterm : .terminal
+        }
+
         loadTools()
         if notificationsEnabled {
             NotificationManager.shared.requestPermissionIfNeeded()
@@ -85,7 +99,11 @@ final class ToolStore {
     }
 
     var upToDateCount: Int {
-        tools.filter { $0.isEnabled && states[$0.id]?.status == .upToDate }.count
+        tools.filter { $0.isEnabled && (states[$0.id]?.status == .upToDate || states[$0.id]?.status == .skipped) }.count
+    }
+
+    var skippedCount: Int {
+        tools.filter { $0.isEnabled && states[$0.id]?.status == .skipped }.count
     }
 
     var securityAlertCount: Int {
@@ -299,7 +317,11 @@ final class ToolStore {
             next.latestVersion = latest
             if let installed = installedVersion {
                 if SemVer.compare(installed, latest) == .orderedAscending {
-                    next.status = .updateAvailable
+                    if isVersionMuted(for: tool, installed: installed, latest: latest) {
+                        next.status = .skipped
+                    } else {
+                        next.status = .updateAvailable
+                    }
                 } else {
                     next.status = .upToDate
                 }
@@ -405,16 +427,93 @@ final class ToolStore {
         }
     }
 
+    func isVersionMuted(for tool: ToolItem, installed: String, latest: String) -> Bool {
+        if let skipped = tool.skippedVersion, !skipped.isEmpty,
+           SemVer.compare(latest, skipped) != .orderedDescending {
+            return true
+        }
+        if tool.ignoreMajorUpdates && SemVer.isMajorUpgrade(from: installed, to: latest) {
+            return true
+        }
+        return false
+    }
+
+    func skipVersion(_ version: String, for tool: ToolItem) {
+        guard let idx = tools.firstIndex(where: { $0.id == tool.id }) else { return }
+        tools[idx].skippedVersion = SemVer.normalize(version)
+        saveTools()
+        recomputeMutedStatus(for: tools[idx])
+    }
+
+    func clearSkippedVersion(for tool: ToolItem) {
+        guard let idx = tools.firstIndex(where: { $0.id == tool.id }) else { return }
+        tools[idx].skippedVersion = nil
+        saveTools()
+        recomputeMutedStatus(for: tools[idx])
+    }
+
+    func setIgnoreMajorUpdates(_ ignore: Bool, for tool: ToolItem) {
+        guard let idx = tools.firstIndex(where: { $0.id == tool.id }) else { return }
+        tools[idx].ignoreMajorUpdates = ignore
+        saveTools()
+        recomputeMutedStatus(for: tools[idx])
+    }
+
+    private func recomputeMutedStatus(for tool: ToolItem) {
+        guard var st = states[tool.id],
+              let installed = st.installedVersion,
+              let latest = st.latestVersion else { return }
+        if SemVer.compare(installed, latest) == .orderedAscending {
+            st.status = isVersionMuted(for: tool, installed: installed, latest: latest) ? .skipped : .updateAvailable
+        } else {
+            st.status = .upToDate
+        }
+        st.displaySortOrder = st.hasSecurityAlert ? -1 : st.status.sortOrder
+        states[tool.id] = st
+    }
+
+    func loadReleaseNotes(for tool: ToolItem, force: Bool = false) async {
+        var st = state(for: tool)
+        if !force && (st.releaseNotes != nil || st.isLoadingReleaseNotes) { return }
+        st.isLoadingReleaseNotes = true
+        st.releaseNotesError = nil
+        states[tool.id] = st
+
+        let targetVersion = st.latestVersion ?? st.installedVersion
+        let result = await ReleaseNotesService.shared.fetchLatestNotes(for: tool, targetVersion: targetVersion)
+        var updated = states[tool.id] ?? ToolRuntimeState()
+        updated.isLoadingReleaseNotes = false
+        switch result {
+        case .success(let entry):
+            updated.releaseNotes = entry
+            updated.releaseNotesError = nil
+        case .failure(let error):
+            updated.releaseNotesError = error.localizedDescription
+        }
+        states[tool.id] = updated
+    }
+
     func openInTerminal(_ command: String) {
         let escaped = command
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
-        let script = """
-        tell application "Terminal"
-            activate
-            do script "\(escaped)"
-        end tell
-        """
+        let useITerm = (preferredTerminal == .iterm && PreferredTerminal.isITermInstalled)
+        let script: String
+        if useITerm {
+            script = """
+            tell application "iTerm"
+                activate
+                create window with default profile command "\(escaped)"
+            end tell
+            """
+        } else {
+            script = """
+            tell application "Terminal"
+                activate
+                do script "\(escaped)"
+            end tell
+            """
+        }
         Task.detached {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")

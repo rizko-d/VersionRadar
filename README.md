@@ -64,6 +64,9 @@ Keeping local runtimes, package managers, and CLI tools up to date — and free 
   - Queries **OSV.dev** for known CVEs affecting installed packages (`npm`, `PyPI`, `Go stdlib`) and **endoflife.date** for End-of-Life runtimes (`Node.js`, `Python`, `Go`, `Ruby`, `PHP`, `Java`, `Bun`).
   - Highlights vulnerable or EOL tools with red security badges, prioritizes them at the top of your list, and displays CVE IDs, summaries, fixed versions, and advisory links in the Dashboard.
   - **100% local & privacy-first**: only public package names and version numbers are queried — no local paths, source code, or telemetry are ever sent.
+- **Launch at Login & Preferred Terminal**: Native macOS `SMAppService` Launch at Login toggle, plus support for opening interactive/`sudo` update or uninstall commands in **Terminal.app** or **iTerm2**.
+- **Inline Release Notes**: Preview GitHub release changelogs directly inside the Dashboard before updating.
+- **Skip / Mute Version & Defer Major Updates**: Mute specific versions (`Skip vX.Y.Z`) or defer breaking major version upgrades per tool.
 - **Background Checks & Notifications**: Optional periodic checks (Manual, 1h, 6h, 24h) with native macOS notifications.
 
 ## Requirements
@@ -114,7 +117,9 @@ VersionRadar/
 │   │   ├── ShellExecutor.swift   # Login zsh PATH resolution & streaming command runner
 │   │   ├── VersionFetcher.swift  # Online version fetchers (npm, PyPI, Homebrew, GitHub, JSON)
 │   │   ├── SecurityScanner.swift # OSV.dev CVE & endoflife.date EOL scanner
-│   │   ├── PresetCatalog.swift   # Built-in presets & smart update command resolver
+│   │   ├── ReleaseNotesService.swift # GitHub release changelog fetcher for inline previews
+│   │   ├── LaunchAtLoginManager.swift # Native macOS SMAppService login item manager
+│   │   ├── PresetCatalog.swift   # Built-in presets & smart update/uninstall resolver
 │   │   ├── ToolDetector.swift    # Auto-scanner for PATH, Homebrew, and npm globals
 │   │   └── NotificationManager.swift
 │   ├── ViewModels/
@@ -146,11 +151,11 @@ Preferences (auto-check interval and notification toggle) are stored in `UserDef
 ## Roadmap
 
 ### v1.1 — Core Experience & Polish
-- [ ] **Launch at Login**: Native toggle (`SMAppService`) to start VersionRadar automatically on macOS startup.
-- [ ] **Dashboard UI Redesign**: Bring the menu bar popover's refined card & pill design to the full Dashboard window.
-- [ ] **Inline Release Notes**: Preview GitHub release changelogs directly inside the app before updating.
-- [ ] **Skip / Mute Version**: Ignore specific versions or defer major breaking updates per tool.
-- [ ] **Open in Terminal Fallback**: Run interactive or `sudo`-required update commands directly in Terminal / iTerm.
+- [x] **Launch at Login**: Native toggle (`SMAppService`) to start VersionRadar automatically on macOS startup.
+- [x] **Dashboard UI Redesign**: Bring the menu bar popover's refined card & pill design to the full Dashboard window.
+- [x] **Inline Release Notes**: Preview GitHub release changelogs directly inside the app before updating.
+- [x] **Skip / Mute Version**: Ignore specific versions or defer major breaking updates per tool.
+- [x] **Open in Terminal Fallback**: Run interactive or `sudo`-required update commands directly in Terminal / iTerm.
 
 ### v1.2 — Distribution & Power Features
 - [ ] **GitHub Releases & Homebrew Cask**: Prebuilt Universal (`.dmg`/`.zip`) releases for Apple Silicon & Intel, plus `brew install --cask`.

@@ -33,6 +33,8 @@ struct ToolEditorSheet: View {
     @State private var uninstallCommand: String = ""
     @State private var releaseNotesURL: String = ""
     @State private var isEnabled: Bool = true
+    @State private var ignoreMajorUpdates: Bool = false
+    @State private var skippedVersion: String? = nil
 
     @State private var localTestOutput: String = ""
     @State private var isTestingLocal = false
@@ -73,6 +75,8 @@ struct ToolEditorSheet: View {
             _uninstallCommand = State(initialValue: tool.uninstallCommand)
             _releaseNotesURL = State(initialValue: tool.releaseNotesURL)
             _isEnabled = State(initialValue: tool.isEnabled)
+            _ignoreMajorUpdates = State(initialValue: tool.ignoreMajorUpdates)
+            _skippedVersion = State(initialValue: tool.skippedVersion)
         }
     }
 
@@ -213,6 +217,7 @@ struct ToolEditorSheet: View {
                 }
 
                 Toggle("Enable version checks for this tool", isOn: $isEnabled)
+                Toggle("Defer major version updates", isOn: $ignoreMajorUpdates)
             }
 
             Section("Installed Version Detection (Local)") {
@@ -337,7 +342,9 @@ struct ToolEditorSheet: View {
             updateCommand: updateCommand.trimmingCharacters(in: .whitespacesAndNewlines),
             uninstallCommand: uninstallCommand.trimmingCharacters(in: .whitespacesAndNewlines),
             releaseNotesURL: releaseNotesURL.trimmingCharacters(in: .whitespacesAndNewlines),
-            isEnabled: isEnabled
+            isEnabled: isEnabled,
+            skippedVersion: skippedVersion,
+            ignoreMajorUpdates: ignoreMajorUpdates
         )
     }
 

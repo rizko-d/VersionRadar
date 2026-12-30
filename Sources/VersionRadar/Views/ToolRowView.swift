@@ -6,7 +6,10 @@ struct ToolRowView: View {
     let state: ToolRuntimeState
     let onCheck: () -> Void
     let onUpdate: () -> Void
+    let onRunInTerminal: (String) -> Void
     let onCopyCommand: (String) -> Void
+    let onSkipVersion: (String) -> Void
+    let onClearSkip: () -> Void
     let onEdit: () -> Void
     let onHide: () -> Void
     let onUninstall: () -> Void
@@ -82,6 +85,15 @@ struct ToolRowView: View {
                     .font(mono.weight(.semibold))
                     .foregroundStyle(Theme.update)
             }
+        case .skipped:
+            HStack(spacing: 5) {
+                Text(state.installedVersion ?? "?")
+                    .font(mono)
+                    .foregroundStyle(.secondary)
+                Text("Skipped \(state.latestVersion ?? "")")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.info)
+            }
         case .upToDate:
             HStack(spacing: 5) {
                 Text(state.installedVersion ?? "?")
@@ -137,6 +149,11 @@ struct ToolRowView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 15))
                     .foregroundStyle(Theme.ok)
+            case .skipped:
+                Image(systemName: "bell.slash.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.info)
+                    .help("Update muted for v\(state.latestVersion ?? "")")
             case .error(let msg):
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 13))
@@ -156,9 +173,25 @@ struct ToolRowView: View {
         Menu {
             if !state.suggestedUpdateCommand.isEmpty {
                 Button {
+                    onRunInTerminal(state.suggestedUpdateCommand)
+                } label: {
+                    Label("Run update in Terminal", systemImage: "terminal")
+                }
+                Button {
                     onCopyCommand(state.suggestedUpdateCommand)
                 } label: {
                     Label("Copy update command", systemImage: "doc.on.doc")
+                }
+            }
+            if state.status == .updateAvailable, let latest = state.latestVersion {
+                Button {
+                    onSkipVersion(latest)
+                } label: {
+                    Label("Skip v\(latest)", systemImage: "bell.slash")
+                }
+            } else if state.status == .skipped || tool.skippedVersion != nil {
+                Button(action: onClearSkip) {
+                    Label("Clear skipped version", systemImage: "bell")
                 }
             }
             Button(action: onCheck) {
@@ -265,6 +298,7 @@ struct ToolRowView: View {
         switch state.status {
         case .updateAvailable: return Theme.update
         case .upToDate: return Theme.ok
+        case .skipped: return Theme.info
         case .error: return Theme.danger
         case .notInstalled: return .secondary
         case .checking, .idle: return Theme.info

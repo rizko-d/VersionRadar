@@ -29,6 +29,7 @@ swiftc "${SWIFT_FLAGS[@]}" \
     -framework SwiftUI \
     -framework AppKit \
     -framework UserNotifications \
+    -framework ServiceManagement \
     "${SOURCES[@]}" \
     -o "$BIN_PATH"
 

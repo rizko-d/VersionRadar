@@ -78,6 +78,8 @@ struct ToolItem: Identifiable, Codable, Equatable, Hashable {
     var uninstallCommand: String
     var releaseNotesURL: String
     var isEnabled: Bool
+    var skippedVersion: String?
+    var ignoreMajorUpdates: Bool
 
     init(
         id: UUID = UUID(),
@@ -92,7 +94,9 @@ struct ToolItem: Identifiable, Codable, Equatable, Hashable {
         updateCommand: String = "",
         uninstallCommand: String = "",
         releaseNotesURL: String = "",
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        skippedVersion: String? = nil,
+        ignoreMajorUpdates: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -107,6 +111,8 @@ struct ToolItem: Identifiable, Codable, Equatable, Hashable {
         self.uninstallCommand = uninstallCommand
         self.releaseNotesURL = releaseNotesURL
         self.isEnabled = isEnabled
+        self.skippedVersion = skippedVersion
+        self.ignoreMajorUpdates = ignoreMajorUpdates
     }
 
     init(from decoder: Decoder) throws {
@@ -124,7 +130,36 @@ struct ToolItem: Identifiable, Codable, Equatable, Hashable {
         uninstallCommand = try c.decodeIfPresent(String.self, forKey: .uninstallCommand) ?? ""
         releaseNotesURL = try c.decodeIfPresent(String.self, forKey: .releaseNotesURL) ?? ""
         isEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        skippedVersion = try c.decodeIfPresent(String.self, forKey: .skippedVersion)
+        ignoreMajorUpdates = try c.decodeIfPresent(Bool.self, forKey: .ignoreMajorUpdates) ?? false
     }
+}
+
+enum PreferredTerminal: String, Codable, CaseIterable, Identifiable, Sendable {
+    case terminal
+    case iterm
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .terminal: return "Terminal.app"
+        case .iterm: return "iTerm2"
+        }
+    }
+
+    static var isITermInstalled: Bool {
+        FileManager.default.fileExists(atPath: "/Applications/iTerm.app") ||
+        FileManager.default.fileExists(atPath: "\(NSHomeDirectory())/Applications/iTerm.app")
+    }
+}
+
+struct ReleaseNotesEntry: Equatable, Sendable {
+    let title: String
+    let tagName: String
+    let publishedAt: Date?
+    let body: String
+    let htmlURL: String
 }
 
 enum ToolCheckStatus: Equatable {
@@ -132,6 +167,7 @@ enum ToolCheckStatus: Equatable {
     case checking
     case upToDate
     case updateAvailable
+    case skipped
     case notInstalled
     case error(String)
 
@@ -140,9 +176,10 @@ enum ToolCheckStatus: Equatable {
         case .updateAvailable: return 0
         case .checking: return 1
         case .error: return 2
-        case .upToDate: return 3
-        case .notInstalled: return 4
-        case .idle: return 5
+        case .skipped: return 3
+        case .upToDate: return 4
+        case .notInstalled: return 5
+        case .idle: return 6
         }
     }
 }
@@ -171,8 +208,11 @@ struct ToolRuntimeState: Equatable {
     var updateLog: String = ""
     var lastUpdateSucceeded: Bool?
     var security: SecurityScanResult = SecurityScanResult()
+    var releaseNotes: ReleaseNotesEntry? = nil
+    var isLoadingReleaseNotes: Bool = false
+    var releaseNotesError: String? = nil
     /// Sort key that only changes once a check settles, so rows don't jump while refreshing.
-    var displaySortOrder: Int = 5
+    var displaySortOrder: Int = 6
 
     var hasSecurityAlert: Bool {
         security.totalAdvisoryCount > 0 || security.isEOL

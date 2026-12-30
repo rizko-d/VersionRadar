@@ -105,7 +105,7 @@ struct MenuBarPopoverView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
     }
 
     private func lastCheckedText(now: Date) -> String {
@@ -283,9 +283,21 @@ struct MenuBarPopoverView: View {
                             state: store.state(for: tool),
                             onCheck: { Task { await store.checkTool(tool) } },
                             onUpdate: { Task { await store.runUpdate(for: tool) } },
+                            onRunInTerminal: { cmd in
+                                store.openInTerminal(cmd)
+                                showToast("Opened in \(store.preferredTerminal.displayName)")
+                            },
                             onCopyCommand: { cmd in
                                 store.copyToClipboard(cmd)
                                 showToast("Command copied")
+                            },
+                            onSkipVersion: { version in
+                                store.skipVersion(version, for: tool)
+                                showToast("Skipped v\(version)")
+                            },
+                            onClearSkip: {
+                                store.clearSkippedVersion(for: tool)
+                                showToast("Skip cleared")
                             },
                             onEdit: { onOpenWindow(.edit(tool)) },
                             onHide: {
@@ -403,7 +415,7 @@ struct MenuBarPopoverView: View {
             case .all: return true
             case .updates: return st.status == .updateAvailable
             case .security: return st.hasSecurityAlert
-            case .upToDate: return st.status == .upToDate
+            case .upToDate: return st.status == .upToDate || st.status == .skipped
             }
         }
     }

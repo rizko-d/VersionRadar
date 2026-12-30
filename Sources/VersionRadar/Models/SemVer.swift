@@ -86,4 +86,11 @@ enum SemVer {
 
         return ParsedVersion(core: core.isEmpty ? [0] : core, prerelease: prerelease)
     }
+
+    static func isMajorUpgrade(from installed: String, to latest: String) -> Bool {
+        let a = parse(installed)
+        let b = parse(latest)
+        guard let aMajor = a.core.first, let bMajor = b.core.first else { return false }
+        return bMajor > aMajor
+    }
 }

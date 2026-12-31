@@ -207,6 +207,7 @@ struct ToolRuntimeState: Equatable {
     var isUpdating: Bool = false
     var updateLog: String = ""
     var lastUpdateSucceeded: Bool?
+    var lastErrorSummary: String? = nil
     var security: SecurityScanResult = SecurityScanResult()
     var releaseNotes: ReleaseNotesEntry? = nil
     var isLoadingReleaseNotes: Bool = false

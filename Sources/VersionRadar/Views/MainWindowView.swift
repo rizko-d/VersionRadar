@@ -344,7 +344,7 @@ struct MainWindowView: View {
                     updateCommandCard(tool: tool, state: st)
 
                     if !st.updateLog.isEmpty {
-                        updateLogCard(state: st)
+                        updateLogCard(tool: tool, state: st)
                     }
 
                     if ReleaseNotesService.shared.githubRepo(for: tool) != nil || !tool.releaseNotesURL.isEmpty {
@@ -792,7 +792,7 @@ struct MainWindowView: View {
         .background(cardSurface)
     }
 
-    private func updateLogCard(state: ToolRuntimeState) -> some View {
+    private func updateLogCard(tool: ToolItem, state: ToolRuntimeState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label("Command Output Log", systemImage: "terminal")
@@ -803,6 +803,38 @@ struct MainWindowView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(ok ? Theme.ok : Theme.danger)
                 }
+            }
+
+            if state.lastUpdateSucceeded == false, let reason = state.lastErrorSummary, !reason.isEmpty {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Theme.danger)
+                        .padding(.top, 1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Why it failed")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.danger)
+                        Text(reason)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
+                    }
+                    Spacer(minLength: 6)
+                    if !state.suggestedUpdateCommand.isEmpty {
+                        Button {
+                            store.openInTerminal(state.suggestedUpdateCommand)
+                        } label: {
+                            Label("Retry in Terminal", systemImage: "terminal")
+                                .font(.system(size: 11))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.danger.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
             ScrollView {

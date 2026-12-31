@@ -41,6 +41,33 @@ struct ToolRowView: View {
                 moreMenu
             }
 
+            if state.lastUpdateSucceeded == false, let reason = state.lastErrorSummary, !reason.isEmpty {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.danger)
+                        .padding(.top, 1)
+                    Text(reason)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.danger)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button(showLog ? "Hide log" : "Log") {
+                        showLog.toggle()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.danger.opacity(0.10))
+                )
+            }
+
             if showLog && !state.updateLog.isEmpty {
                 logView
             }
@@ -138,7 +165,7 @@ struct ToolRowView: View {
                 Label("Failed", systemImage: "exclamationmark.triangle.fill")
             }
             .buttonStyle(PillButtonStyle(fill: Theme.danger.opacity(0.18), foreground: Theme.danger))
-            .help("Update failed — click to view log")
+            .help(state.lastErrorSummary ?? "Update failed — click to view log")
         } else if state.status == .updateAvailable && !state.suggestedUpdateCommand.isEmpty {
             Button("Update", action: onUpdate)
                 .buttonStyle(PillButtonStyle(fill: Theme.update))

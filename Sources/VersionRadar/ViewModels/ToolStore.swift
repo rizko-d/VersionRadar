@@ -257,9 +257,13 @@ final class ToolStore {
         }
     }
 
-    func checkTool(_ tool: ToolItem) async {
+    func checkTool(_ tool: ToolItem, clearLastActionStatus: Bool = true) async {
         var current = states[tool.id] ?? ToolRuntimeState()
         current.status = .checking
+        if clearLastActionStatus {
+            current.lastUpdateSucceeded = nil
+            current.lastErrorSummary = nil
+        }
         states[tool.id] = current
 
         async let localExecTask = ShellExecutor.shared.run(
@@ -356,6 +360,7 @@ final class ToolStore {
         var updatingState = current
         updatingState.isUpdating = true
         updatingState.lastUpdateSucceeded = nil
+        updatingState.lastErrorSummary = nil
         updatingState.updateLog = "$ \(command)\n"
         states[tool.id] = updatingState
 
@@ -371,14 +376,16 @@ final class ToolStore {
         finishedState.isUpdating = false
         finishedState.lastUpdateSucceeded = (result.exitCode == 0)
         if result.exitCode != 0 {
+            finishedState.lastErrorSummary = Self.extractFailureReason(from: result)
             finishedState.updateLog += "\n[Exit code: \(result.exitCode)]"
         } else {
+            finishedState.lastErrorSummary = nil
             finishedState.updateLog += "\n[Completed successfully]"
         }
         states[tool.id] = finishedState
 
         ShellExecutor.shared.refreshPATH()
-        await checkTool(tool)
+        await checkTool(tool, clearLastActionStatus: false)
 
         if result.exitCode == 0,
            let before = beforeVersion,
@@ -398,6 +405,7 @@ final class ToolStore {
         var working = state(for: tool)
         working.isUpdating = true
         working.lastUpdateSucceeded = nil
+        working.lastErrorSummary = nil
         working.updateLog = "$ \(trimmed)\n"
         states[tool.id] = working
 
@@ -413,8 +421,10 @@ final class ToolStore {
         finished.isUpdating = false
         finished.lastUpdateSucceeded = (result.exitCode == 0)
         if result.exitCode != 0 {
+            finished.lastErrorSummary = Self.extractFailureReason(from: result)
             finished.updateLog += "\n[Exit code: \(result.exitCode)]"
         } else {
+            finished.lastErrorSummary = nil
             finished.updateLog += "\n[Uninstalled successfully]"
         }
         states[tool.id] = finished
@@ -423,7 +433,7 @@ final class ToolStore {
         if result.exitCode == 0 && removeFromListOnSuccess {
             deleteTool(tool)
         } else {
-            await checkTool(tool)
+            await checkTool(tool, clearLastActionStatus: false)
         }
     }
 
@@ -526,6 +536,43 @@ final class ToolStore {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+    }
+
+    private static func extractFailureReason(from result: ShellResult) -> String {
+        if result.exitCode == -1 {
+            return "Command timed out or failed to launch."
+        }
+
+        let priorityPatterns = [
+            "Error:", "error:", "ERROR:", "fatal:", "npm error",
+            "Permission denied", "command not found", "Cannot uninstall",
+            "not installed", "EACCES", "EPERM", "No such file",
+            "externally-managed-environment", "Could not resolve host",
+            "Failed to", "failed:"
+        ]
+
+        let rawLines = (result.stderr + "\n" + result.stdout)
+            .split(whereSeparator: \.isNewline)
+            .map { line -> String in
+                var s = String(line).trimmingCharacters(in: .whitespacesAndNewlines)
+                for prefix in ["× ", "╰─> ", "└─ ", "==> "] {
+                    if s.hasPrefix(prefix) { s.removeFirst(prefix.count) }
+                }
+                return s.trimmingCharacters(in: .whitespaces)
+            }
+            .filter { !$0.isEmpty && !$0.hasPrefix("[Exit code:") && !$0.hasPrefix("hint:") }
+
+        if let match = rawLines.last(where: { line in
+            priorityPatterns.contains(where: { line.localizedCaseInsensitiveContains($0) })
+        }) {
+            return String(match.prefix(180))
+        }
+
+        if let lastLine = rawLines.last {
+            return String(lastLine.prefix(180))
+        }
+
+        return "Command failed with exit code \(result.exitCode)."
     }
 
     private func rescheduleTimer() {
